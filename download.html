@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#05070A" />
+  <meta name="referrer" content="no-referrer" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self'; base-uri 'self'; form-action 'none';"
+  />
+  <meta
+    name="description"
+    content="Official Offline Windows Software Download for the Youth Ignite Media Team: Event Slide Restyler for PowerPoint and PDF decks."
+  />
+  <title>Download | Youth Ignite 2026 Event Slide Restyler (Media Team)</title>
+  <link rel="icon" href="app-logo.png" type="image/png" />
+
+  <link rel="stylesheet" href="fonts/fonts.css" />
+  <link rel="stylesheet" href="download.css" />
+</head>
+<body>
+  <div class="poster-bg" aria-hidden="true">
+    <div class="glow glow--orange-tl"></div>
+    <div class="glow glow--orange-bl"></div>
+    <div class="glow glow--cyan-tr"></div>
+    <div class="glow glow--cyan-br"></div>
+    <div class="slash"></div>
+    <div class="halftone halftone--tr"></div>
+    <div class="halftone halftone--bl"></div>
+    <canvas id="dl-particles" class="dl-particles"></canvas>
+  </div>
+
+  <main class="page-shell">
+    <header class="top-nav">
+      <a href="./index.html" class="brand-wrap">
+        <svg class="momentum-mark" viewBox="0 0 68 42" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect x="9" y="4" width="31" height="21" rx="5.5" transform="skewX(-22) translate(10, 0)" stroke="#FF6B1A" stroke-width="3.4" />
+          <rect x="25" y="16" width="31" height="21" rx="5.5" transform="skewX(-22) translate(15, 0)" stroke="#08C4E8" stroke-width="3.4" />
+        </svg>
+        <span class="brand">
+          <span>YOUTH IGNITE</span>
+          <strong>MEDIA TEAM 2026</strong>
+        </span>
+      </a>
+      <nav class="top-links" aria-label="Related Youth Ignite links">
+        <a class="nav-pill" href="./index.html">Web Restyler</a>
+        <a class="nav-pill" href="https://eae11-launch.github.io/youth-ignite-stage/download.html" target="_blank" rel="noopener noreferrer">LED Wall App</a>
+        <a class="nav-pill nav-pill--accent" href="https://eae11-launch.github.io/youth-ignite-2026/" target="_blank" rel="noopener noreferrer">Delegate Schedule</a>
+      </nav>
+    </header>
+
+    <!-- Main Download Hero -->
+    <section class="download-hero" aria-labelledby="app-heading">
+      <!-- Subtle Faceted Compass Star Watermark -->
+      <svg class="hero-compass-watermark" viewBox="0 0 420 290" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <defs>
+          <linearGradient id="dlOrange" x1="100%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#FFBA7A" />
+            <stop offset="50%" stop-color="#FF6814" />
+            <stop offset="100%" stop-color="#5E1900" />
+          </linearGradient>
+          <linearGradient id="dlCyan" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#6CE7FF" />
+            <stop offset="50%" stop-color="#079EC0" />
+            <stop offset="100%" stop-color="#042636" />
+          </linearGradient>
+        </defs>
+        <path d="M 65 202 A 145 145 0 0 1 355 202" stroke="url(#dlOrange)" stroke-width="1.6" opacity="0.6" />
+        <polygon points="210,24 210,196 190,176" fill="url(#dlOrange)" />
+        <polygon points="210,24 230,176 210,196" fill="url(#dlCyan)" opacity="0.55" />
+        <polygon points="58,196 190,176 210,196" fill="url(#dlOrange)" />
+        <polygon points="362,196 210,196 230,176" fill="url(#dlCyan)" />
+        <polygon points="210,264 210,196 228,209" fill="url(#dlCyan)" opacity="0.65" />
+      </svg>
+
+      <div class="logo-col">
+        <div class="logo-orbit" id="logo-orbit">
+          <img
+            src="app-logo.png"
+            alt="Youth Ignite 2026 Event Slide Restyler Official App Logo"
+            class="app-logo-img"
+            width="184"
+            height="184"
+          />
+        </div>
+        <span class="version-badge">
+          <span class="version-dot" aria-hidden="true"></span>
+          <span>v1.0 · Offline Edition</span>
+        </span>
+      </div>
+
+      <div class="hero-content">
+        <div class="hero-kicker">
+          <span class="hero-kicker-dot" aria-hidden="true"></span>
+          <span>OFFICIAL MEDIA TEAM SOFTWARE</span>
+        </div>
+        <h1 id="app-heading" class="hero-title">YOUTH IGNITE 2026<br />EVENT SLIDE RESTYLER</h1>
+        <p class="hero-subline">MOMENTUM IN MOTION: UNSTOPPABLE · MATTHEW 28:19–20</p>
+
+        <div class="media-team-note">
+          <strong>A Note for the Youth Ignite Media Team</strong>
+          <p>
+            We have all been there in the media booth: just a few minutes before the next preacher goes up, they finally
+            hand over their PowerPoint. You open it and the background is way too bright for the LED wall and does not
+            match the aesthetic of the event at all, so you end up rushing to edit every slide manually.
+            <strong>Not anymore!</strong> I made this <strong>Event Slide Restyler</strong> for our
+            <strong>Youth Ignite Media Team</strong> so you can just drop in any <code>.pptx</code> or <code>.pdf</code>
+            and instantly match our event look, with a super dim background and crisp high-contrast text (brighter main
+            points and distinct sub-points). It runs <strong>100% offline</strong> and exports ready-to-play slides in
+            seconds so we can serve smoothly without the last-minute panic. Thank you for always giving your best behind
+            the scenes. Godbless! 🙌🏼
+          </p>
+        </div>
+
+        <div class="cta-row">
+          <a
+            href="./YouthIgnite2026-SlideRestyler.exe"
+            download="YouthIgnite2026-SlideRestyler.exe"
+            class="btn-download"
+            id="btn-download-exe"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            <span>Download Windows .EXE</span>
+          </a>
+
+          <a href="./index.html" class="btn-secondary">
+            <span>Launch Browser Version</span>
+          </a>
+        </div>
+
+        <div class="dl-toast" id="dl-toast" hidden role="status">
+          Downloading <strong>YouthIgnite2026-SlideRestyler.exe (v1.0)</strong>! Double-click it to start restyling any preacher's PPT or PDF completely offline.
+        </div>
+
+        <div class="file-specs">
+          <span class="spec-pill">YouthIgnite2026-SlideRestyler.exe</span>
+          <span class="spec-pill">~1.83 MB (Offline PDF + PPTX Engine)</span>
+          <span class="spec-pill">Windows 10 / 11</span>
+          <span class="spec-pill">4:3 &amp; 16:9 · Zero Installer</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Built-In Capabilities -->
+    <section class="sec-block sec-block--orange reveal" aria-labelledby="features-heading">
+      <div class="sec-head">
+        <h2 id="features-heading">BUILT FOR LAST-MINUTE BOOTH MOMENTS</h2>
+        <span>No more manual slide-by-slide reformatting</span>
+      </div>
+      <div class="features-grid">
+        <article class="feat-card">
+          <span class="feat-icon" aria-hidden="true">⚡</span>
+          <h3>Drop Any .PPTX or .PDF</h3>
+          <p>Automatically strips clashing bright themes, random clipart, and messy fonts from speaker files completely offline, or paste raw outline text in seconds.</p>
+        </article>
+        <article class="feat-card">
+          <span class="feat-icon" aria-hidden="true">🌑</span>
+          <h3>Ultra-Dim LED Wall Backdrop</h3>
+          <p>Defaults to <strong>88% Background Dimness</strong> (adjustable up to 98%) with subtle Youth Ignite orange and cyan atmosphere so only the text pops cleanly on stage.</p>
+        </article>
+        <article class="feat-card">
+          <span class="feat-icon" aria-hidden="true">✨</span>
+          <h3>Bright Main vs. Calmer Sub-Points</h3>
+          <p><strong>Main Points</strong> blaze in pure high-contrast white while <strong>Sub-Points</strong> render in a distinct softer color so the congregation reads effortlessly from the back row.</p>
+        </article>
+        <article class="feat-card">
+          <span class="feat-icon" aria-hidden="true">🎛</span>
+          <h3>1-Click Line Hierarchy Fix</h3>
+          <p>Tap <strong>MAIN</strong>, <strong>SUB</strong>, or <strong>VERSE</strong> on any line below the live preview to adjust emphasis or switch Cover, Scripture, and Big Quote layouts instantly.</p>
+        </article>
+        <article class="feat-card">
+          <span class="feat-icon" aria-hidden="true">🖥</span>
+          <h3>4:3 &amp; 16:9 + Future Events</h3>
+          <p>Formatted natively for your <strong>4:3 LED wall</strong> with a 1-click toggle to <strong>16:9</strong>, plus upload any custom event poster to reuse this app for future camps and services.</p>
+        </article>
+        <article class="feat-card">
+          <span class="feat-icon" aria-hidden="true">📦</span>
+          <h3>Export .PDF, .PPTX &amp; PNGs</h3>
+          <p>Export a broadcast <strong>.PDF</strong> with exact poster fonts ready to drop straight into <strong>03 · DECKS</strong> in the LED Wall Controller, or export an editable <strong>.PPTX</strong> file.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- 3-Step Setup Guide + Interactive FAQ -->
+    <section class="sec-block sec-block--cyan reveal" aria-labelledby="setup-heading">
+      <div class="sec-head">
+        <h2 id="setup-heading">3-STEP MEDIA BOOTH QUICK START</h2>
+        <span>From messy PPT to event-ready deck in under 60 seconds</span>
+      </div>
+      <div class="steps-grid">
+        <div class="step-card" id="step-card-1">
+          <div class="step-num">1</div>
+          <h3>Download &amp; Open the App</h3>
+          <p>Click <strong>Download Windows .EXE</strong> above and double-click <code>YouthIgnite2026-SlideRestyler.exe</code> on your media booth laptop. No internet or installer needed.</p>
+        </div>
+        <div class="step-card">
+          <div class="step-num">2</div>
+          <h3>Drop the Preacher's PPT or PDF</h3>
+          <p>Drag in their <code>.pptx</code> or <code>.pdf</code> file. Check the live 4:3 preview, tweak dimness or Main/Sub colors if needed, and tap any line to fine-tune hierarchy.</p>
+        </div>
+        <div class="step-card">
+          <div class="step-num">3</div>
+          <h3>Export &amp; Load to LED Wall</h3>
+          <p>Click <strong>Export .PDF (LED Wall)</strong> and upload it right into <strong>03 · DECKS</strong> in your LED Wall Stage Controller, or export an editable <strong>.PPTX</strong>.</p>
+        </div>
+      </div>
+
+      <div class="faq-list">
+        <details class="faq-item" open>
+          <summary>First-Launch Windows SmartScreen Note</summary>
+          <div class="faq-answer">
+            Because this is custom-built internal software for our Media Team, Windows Defender SmartScreen may ask to confirm on first open. Simply click <strong>More info</strong> → <strong>Run anyway</strong>.
+          </div>
+        </details>
+        <details class="faq-item">
+          <summary>Should I export as .PDF or .PPTX for our Youth Ignite LED Wall Controller?</summary>
+          <div class="faq-answer">
+            Choose <strong>Export .PDF (LED Wall)</strong>! It locks in the exact Youth Ignite poster fonts, ultra-dim backdrop, and crisp 4:3 layout so it drops straight into <strong>03 · DECKS → Message Slides</strong> with zero font shifts. Use <strong>Export .PPTX</strong> if you want to open and edit it inside Microsoft PowerPoint.
+          </div>
+        </details>
+        <details class="faq-item">
+          <summary>Does it work completely without Wi-Fi during camp?</summary>
+          <div class="faq-answer">
+            Yes! Both the PowerPoint extractor, PDF reader, poster fonts, and exporters are bundled right inside <code>YouthIgnite2026-SlideRestyler.exe</code>, so you can restyle last-minute preacher decks even with zero internet connection.
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <div><strong>YOUTH IGNITE MEDIA TEAM</strong> · Momentum in Motion: UNSTOPPABLE</div>
+      <div>100% Offline Event Slide Restyler · v1.0</div>
+    </footer>
+  </main>
+
+  <script src="download.js"></script>
+</body>
+</html>

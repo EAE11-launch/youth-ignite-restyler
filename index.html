@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#05070A" />
+  <title>Youth Ignite 2026 · Event Slide Restyler</title>
+  <link rel="stylesheet" href="fonts/fonts.css" />
+  <link rel="stylesheet" href="app.css" />
+</head>
+<body>
+  <!-- TOP STUDIO BAR -->
+  <header class="topbar">
+    <div class="brand">
+      <img src="app-logo.png" alt="Youth Ignite 2026" class="brand-logo" />
+      <div class="brand-text">
+        <h1>EVENT SLIDE RESTYLER</h1>
+        <span>YOUTH IGNITE 2026 · ULTRA-DIM HIGH-CONTRAST DECK CONVERTER</span>
+      </div>
+    </div>
+
+    <div class="top-meta">
+      <span class="deck-pill" id="deck-status">DEMO DECK · 5 SLIDES · 4:3</span>
+    </div>
+
+    <div class="top-actions">
+      <button type="button" class="btn btn--primary" id="btn-export-pdf" title="Exact poster fonts ready for LED Wall Stage Controller">
+        ⬇ Export .PDF (LED Wall)
+      </button>
+      <button type="button" class="btn btn--cyan" id="btn-export-pptx" title="Real editable PowerPoint file with ultra-dim event backdrop">
+        ⬇ Export .PPTX
+      </button>
+      <button type="button" class="btn btn--ghost" id="btn-export-zip" title="Download all slides as crisp PNG images">
+        ⬇ PNGs
+      </button>
+      <button type="button" class="btn btn--ghost" id="btn-present" title="Present slides fullscreen (Arrow keys to advance, Esc to exit)">
+        ⛶ Present
+      </button>
+    </div>
+  </header>
+
+  <!-- LOCKED 2-COLUMN WORKSPACE (Independent Scrollable Controls + Pinned Live Preview) -->
+  <main class="workspace">
+    <!-- LEFT COLUMN: UPLOAD, DESIGN SETTINGS & SLIDE LIST -->
+    <aside class="sidebar">
+      <!-- 1. UPLOAD PREACHER DECK -->
+      <section class="panel-box panel-box--orange">
+        <div class="box-head">
+          <span class="box-num">01 · UPLOAD SPEAKER DECK</span>
+          <div class="mini-actions">
+            <button type="button" class="mini-btn" id="btn-paste-open">Paste Text</button>
+            <button type="button" class="mini-btn" id="btn-load-demo">Demo</button>
+          </div>
+        </div>
+
+        <label class="dropzone" id="dropzone" for="file-deck-input">
+          <input type="file" id="file-deck-input" accept=".pptx,.pdf,.txt" hidden />
+          <div class="dz-icon">⬆</div>
+          <div class="dz-copy">
+            <strong>Drop Preacher's .PPTX or .PDF Here</strong>
+            <span>Auto-strips clashing designs & applies ultra-dim event theme 100% offline</span>
+          </div>
+        </label>
+        <p class="progress-note" id="import-progress" hidden></p>
+      </section>
+
+      <!-- 2. EVENT THEME & ULTRA-DIM BACKGROUND -->
+      <section class="panel-box panel-box--cyan">
+        <div class="box-head">
+          <span class="box-num">02 · EVENT THEME &amp; DIM BACKGROUND</span>
+          <div class="ratio-toggle" role="group" aria-label="Screen aspect ratio">
+            <button type="button" class="seg-btn is-active" data-aspect="4:3">4:3</button>
+            <button type="button" class="seg-btn" data-aspect="16:9">16:9</button>
+          </div>
+        </div>
+
+        <div class="field-row">
+          <label for="sel-theme">Event Aesthetic</label>
+          <select id="sel-theme">
+            <option value="youth-ignite">Youth Ignite 2026 · UNSTOPPABLE</option>
+            <option value="obsidian-pure">Obsidian Ultra-Dim (Zero Distraction)</option>
+            <option value="fire-ember">Ember Night Rally (Dim Warm)</option>
+            <option value="cyan-focus">Cyan Deep Focus (Dim Cool)</option>
+          </select>
+        </div>
+
+        <div class="field-row">
+          <div class="slider-head">
+            <label for="rng-dimness">Background Dimness (Keep Very Dim)</label>
+            <strong id="val-dimness">88%</strong>
+          </div>
+          <input type="range" id="rng-dimness" min="65" max="98" step="1" value="88" />
+        </div>
+
+        <div class="custom-bg-row">
+          <label class="mini-upload" for="file-bg-input">
+            <input type="file" id="file-bg-input" accept="image/*" hidden />
+            + Custom Event Poster / BG
+          </label>
+          <button type="button" class="mini-btn mini-btn--danger" id="btn-clear-bg" hidden>Reset BG</button>
+        </div>
+      </section>
+
+      <!-- 3. HIGH-CONTRAST TEXT: MAIN POINT (BRIGHTER) VS SUB-POINT (DISTINCT COLOR) -->
+      <section class="panel-box panel-box--orange">
+        <div class="box-head">
+          <span class="box-num">03 · MAIN POINT VS. SUB-POINT COLORS</span>
+        </div>
+
+        <div class="color-group">
+          <div class="color-head">
+            <span>MAIN POINT <em class="tag-bright">BRIGHTEST</em></span>
+            <input type="color" id="clr-main" value="#FFFFFF" aria-label="Main point color" />
+          </div>
+          <div class="swatches" id="swatches-main">
+            <button type="button" class="swatch is-active" data-main-color="#FFFFFF" style="--sw:#FFFFFF" title="Pure Bright White"></button>
+            <button type="button" class="swatch" data-main-color="#FFF6E5" style="--sw:#FFF6E5" title="Luminous Warm White"></button>
+            <button type="button" class="swatch" data-main-color="#FFE38E" style="--sw:#FFE38E" title="Bright Gold"></button>
+            <button type="button" class="swatch" data-main-color="#FFA057" style="--sw:#FFA057" title="Bright Fire Orange"></button>
+          </div>
+        </div>
+
+        <div class="color-group">
+          <div class="color-head">
+            <span>SUB-POINTS <em class="tag-sub">DISTINCT COLOR</em></span>
+            <input type="color" id="clr-sub" value="#7AD4EA" aria-label="Sub-point color" />
+          </div>
+          <div class="swatches" id="swatches-sub">
+            <button type="button" class="swatch is-active" data-sub-color="#7AD4EA" style="--sw:#7AD4EA" title="Soft Ice Cyan"></button>
+            <button type="button" class="swatch" data-sub-color="#E8AE80" style="--sw:#E8AE80" title="Soft Warm Amber"></button>
+            <button type="button" class="swatch" data-sub-color="#A6BCD4" style="--sw:#A6BCD4" title="Cool Silver-Blue"></button>
+            <button type="button" class="swatch" data-sub-color="#86D9C4" style="--sw:#86D9C4" title="Soft Mint"></button>
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="slider-head">
+            <label for="rng-sub-bright">Sub-Point Brightness (Lower Than Main)</label>
+            <strong id="val-sub-bright">82%</strong>
+          </div>
+          <input type="range" id="rng-sub-bright" min="55" max="95" step="1" value="82" />
+        </div>
+
+        <div class="two-col-controls">
+          <div class="field-row">
+            <div class="slider-head">
+              <label for="rng-text-scale">Text Size</label>
+              <strong id="val-text-scale">100%</strong>
+            </div>
+            <input type="range" id="rng-text-scale" min="70" max="135" step="5" value="100" />
+          </div>
+
+          <div class="field-row">
+            <label for="sel-font">Typography</label>
+            <select id="sel-font">
+              <option value="poster">UNSTOPPABLE Condensed</option>
+              <option value="montserrat">Montserrat Bold</option>
+              <option value="clean-sans">Clean Modern Sans</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. SLIDES LIST -->
+      <section class="panel-box panel-box--cyan">
+        <div class="box-head">
+          <span class="box-num">04 · SLIDES (<span id="slide-count-lbl">0</span>)</span>
+          <button type="button" class="mini-btn mini-btn--accent" id="btn-add-slide">+ New Slide</button>
+        </div>
+        <div class="slide-list" id="slide-list"></div>
+      </section>
+    </aside>
+
+    <!-- RIGHT COLUMN: PINNED LIVE HIGH-CONTRAST PREVIEW + QUICK LINE CLASSIFIER -->
+    <section class="stage-pane">
+      <div class="stage-card">
+        <div class="stage-toolbar">
+          <div class="nav-group">
+            <button type="button" class="mini-btn" id="btn-prev-slide">◀ Prev</button>
+            <span class="slide-indicator" id="slide-indicator">SLIDE 1 / 5</span>
+            <button type="button" class="mini-btn" id="btn-next-slide">Next ▶</button>
+          </div>
+
+          <div class="layout-group" role="group" aria-label="Slide layout">
+            <button type="button" class="seg-btn" data-layout="points">Main + Sub</button>
+            <button type="button" class="seg-btn" data-layout="cover">Cover</button>
+            <button type="button" class="seg-btn" data-layout="scripture">Scripture</button>
+            <button type="button" class="seg-btn" data-layout="statement">Big Quote</button>
+          </div>
+
+          <button type="button" class="mini-btn" id="btn-compare-orig" hidden>👁 View Original</button>
+        </div>
+
+        <div class="preview-frame" id="preview-frame">
+          <canvas id="preview-canvas" width="1440" height="1080"></canvas>
+          <img id="original-preview" alt="Original uploaded slide" hidden />
+        </div>
+      </div>
+
+      <!-- INSTANT LINE-BY-LINE MAIN POINT / SUB-POINT / VERSE EDITOR -->
+      <div class="editor-card">
+        <div class="editor-head">
+          <div>
+            <strong>SLIDE CONTENT &amp; HIERARCHY</strong>
+            <span>Click <b>MAIN</b> (brightest) or <b>SUB</b> (distinct color) on any line to change contrast instantly</span>
+          </div>
+          <div class="editor-add-btns">
+            <button type="button" class="mini-btn mini-btn--main" id="btn-add-main">+ Main Point</button>
+            <button type="button" class="mini-btn mini-btn--sub" id="btn-add-sub">+ Sub-Point</button>
+            <button type="button" class="mini-btn mini-btn--verse" id="btn-add-verse">+ Verse</button>
+          </div>
+        </div>
+
+        <div class="kicker-row">
+          <label for="inp-kicker">Top Tag (Optional):</label>
+          <input type="text" id="inp-kicker" placeholder="e.g. POINT 01, KEY SCRIPTURE, EMPOWERMENT 1..." />
+        </div>
+
+        <div class="lines-list" id="lines-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- PASTE TEXT OUTLINE MODAL -->
+  <div class="modal-backdrop" id="paste-modal" hidden>
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3>Paste Preacher Outline (Blank Line = New Slide)</h3>
+        <button type="button" class="mini-btn" id="btn-paste-close">✕</button>
+      </div>
+      <textarea id="paste-textarea" rows="12" placeholder="1. MAIN POINT TITLE&#10;- Supporting sub-point one&#10;- Supporting sub-point two&#10;&#10;Matthew 28:19-20&#10;Therefore go and make disciples of all nations..."></textarea>
+      <div class="modal-foot">
+        <button type="button" class="btn btn--ghost" id="btn-paste-cancel">Cancel</button>
+        <button type="button" class="btn btn--primary" id="btn-paste-apply">Generate Restyled Slides</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FULLSCREEN PRESENTER OVERLAY -->
+  <div class="present-overlay" id="present-overlay" hidden>
+    <canvas id="present-canvas" width="1440" height="1080"></canvas>
+    <div class="present-hint">← / → Next &amp; Prev · ESC Exit</div>
+  </div>
+
+  <!-- EXPORT BUSY OVERLAY -->
+  <div class="busy-overlay" id="busy-overlay" hidden>
+    <div class="busy-card">
+      <div class="busy-spinner"></div>
+      <strong id="busy-title">Processing...</strong>
+      <p id="busy-sub">Please wait a moment...</p>
+    </div>
+  </div>
+
+  <script src="lib/pdf.min.js"></script>
+  <script src="parser.js"></script>
+  <script src="renderer.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
