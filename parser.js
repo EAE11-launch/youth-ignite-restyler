@@ -19,6 +19,7 @@
 
   function cleanLine(str) {
     return String(str || '')
+      .replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '')
       .replace(/\r?\n/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();
@@ -1136,15 +1137,42 @@
 
     // Collect logical lines inside this paragraph (respecting <w:br/> and <w:br w:type="page"/>)
     const segments = [];
-    let cur = { text: '', charTotal: 0, boldChars: 0, italicChars: 0, capsChars: 0, sizeWeighted: 0 };
+    let cur = {
+      text: '',
+      charTotal: 0,
+      boldChars: 0,
+      italicChars: 0,
+      capsChars: 0,
+      sizeWeighted: 0,
+      leadBold: '',
+      leadBoldOpen: true,
+    };
 
     function flushLine() {
       const text = cleanLine(cur.text);
       if (text) {
         const denom = Math.max(1, cur.charTotal);
+        const lbClean = cleanLine(cur.leadBold).replace(/[\s:\-–—]+$/, '');
+        let leadBold = '';
+        let leadRest = '';
+        if (
+          !cur.leadBoldOpen &&
+          lbClean.length >= 4 &&
+          lbClean.length <= 110 &&
+          text.length > lbClean.length + 18 &&
+          cur.boldChars / denom < 0.65
+        ) {
+          const restRaw = text.slice(lbClean.length).replace(/^[\s:\-–—.]+/, '').trim();
+          if (restRaw.length >= 16) {
+            leadBold = lbClean;
+            leadRest = restRaw;
+          }
+        }
         segments.push({
           type: 'line',
           text,
+          leadBold,
+          leadRest,
           styleKind,
           fontSize: cur.sizeWeighted > 0 ? cur.sizeWeighted / denom : baseSize,
           bold: cur.boldChars / denom >= 0.65,
@@ -1158,7 +1186,16 @@
           indentTwips,
         });
       }
-      cur = { text: '', charTotal: 0, boldChars: 0, italicChars: 0, capsChars: 0, sizeWeighted: 0 };
+      cur = {
+        text: '',
+        charTotal: 0,
+        boldChars: 0,
+        italicChars: 0,
+        capsChars: 0,
+        sizeWeighted: 0,
+        leadBold: '',
+        leadBoldOpen: true,
+      };
     }
 
     function walkRun(rNode) {
@@ -1193,9 +1230,16 @@
             if (visibleLen > 0) {
               cur.charTotal += visibleLen;
               cur.sizeWeighted += rSize * visibleLen;
-              if (rBold) cur.boldChars += visibleLen;
+              if (rBold) {
+                cur.boldChars += visibleLen;
+                if (cur.leadBoldOpen) cur.leadBold += txt;
+              } else {
+                cur.leadBoldOpen = false;
+              }
               if (rItalic) cur.italicChars += visibleLen;
               if (rCaps) cur.capsChars += visibleLen;
+            } else if (cur.leadBoldOpen && cur.leadBold) {
+              cur.leadBold += txt;
             }
           }
         } else if (ln === 'tab') {
@@ -1281,7 +1325,13 @@
         const ln = docxLocalName(ch);
         if (ln === 'p') {
           const segs = extractDocxParagraphLines(ch, stylesMap, numbering, docDefaultSize);
-          for (const s of segs) out.push(s);
+          if (segs.length === 0) {
+            // Preserve blank spacer paragraphs so plain unformatted docs can auto-group cleanly!
+            const prev = out[out.length - 1];
+            if (prev && prev.type === 'line') out.push({ type: 'gap' });
+          } else {
+            for (const s of segs) out.push(s);
+          }
         } else if (ln === 'tbl') {
           // Extract table rows cleanly in reading order
           const rows = [];
@@ -1307,24 +1357,81 @@
           }
           if (rows.length) {
             out.push({ type: 'break' });
-            rows.forEach((cells, rIdx) => {
-              const rowText = cells.length >= 2 ? `${cells[0]} — ${cells.slice(1).join(' · ')}` : cells[0];
+            const headerCells = rows[0];
+            const isHeaderLike =
+              rows.length > 1 &&
+              headerCells.length >= 2 &&
+              headerCells.every((c) => c.length <= 36) &&
+              headerCells.some((c) =>
+                /^(?:time|day|date|session|activity|schedule|topic|speaker|old|new|before|after|fear|faith|world|god|point|scripture|verse|question|answer|category|item|role|leader|team)\b/i.test(
+                  c
+                )
+              );
+            const isComparison =
+              isHeaderLike &&
+              headerCells.length === 2 &&
+              /(?:old|before|fear|world|flesh|lie|problem|weakness|my)/i.test(headerCells[0]) &&
+              /(?:new|after|faith|god|spirit|truth|promise|strength|his)/i.test(headerCells[1]);
+
+            if (isHeaderLike) {
+              const tableTitle = isComparison
+                ? `${headerCells[0].toUpperCase()}  VS.  ${headerCells[1].toUpperCase()}`
+                : headerCells.join('  ·  ').toUpperCase();
               out.push({
                 type: 'line',
-                text: rowText,
-                styleKind: rIdx === 0 && rows.length > 1 ? 'heading2' : 'list',
-                fontSize: rIdx === 0 && rows.length > 1 ? docDefaultSize + 3 : docDefaultSize,
-                bold: rIdx === 0 && rows.length > 1,
+                text: tableTitle,
+                styleKind: 'heading2',
+                fontSize: docDefaultSize + 3,
+                bold: true,
                 italic: false,
-                allCaps: false,
+                allCaps: true,
                 centered: false,
-                isList: rIdx > 0,
+                isList: false,
                 numId: '',
-                listFmt: 'bullet',
-                ilvl: rIdx > 0 ? 1 : 0,
+                listFmt: null,
+                ilvl: 0,
                 indentTwips: 0,
               });
-            });
+              for (let rIdx = 1; rIdx < rows.length; rIdx++) {
+                const cells = rows[rIdx];
+                const sep = isComparison ? '  →  ' : ' — ';
+                const rowText = cells.length >= 2 ? `${cells[0]}${sep}${cells.slice(1).join(' · ')}` : cells[0];
+                out.push({
+                  type: 'line',
+                  text: rowText,
+                  styleKind: 'list',
+                  fontSize: docDefaultSize,
+                  bold: false,
+                  italic: false,
+                  allCaps: false,
+                  centered: false,
+                  isList: true,
+                  numId: '',
+                  listFmt: 'bullet',
+                  ilvl: 1,
+                  indentTwips: 0,
+                });
+              }
+            } else {
+              rows.forEach((cells, rIdx) => {
+                const rowText = cells.length >= 2 ? `${cells[0]} — ${cells.slice(1).join(' · ')}` : cells[0];
+                out.push({
+                  type: 'line',
+                  text: rowText,
+                  styleKind: rIdx === 0 && rows.length > 1 ? 'heading2' : 'list',
+                  fontSize: rIdx === 0 && rows.length > 1 ? docDefaultSize + 3 : docDefaultSize,
+                  bold: rIdx === 0 && rows.length > 1,
+                  italic: false,
+                  allCaps: false,
+                  centered: false,
+                  isList: rIdx > 0,
+                  numId: '',
+                  listFmt: 'bullet',
+                  ilvl: rIdx > 0 ? 1 : 0,
+                  indentTwips: 0,
+                });
+              });
+            }
             out.push({ type: 'break' });
           }
         } else if (ln === 'sdt') {
@@ -1626,14 +1733,89 @@
       return n + '. ';
     }
 
+    // Helper regexes for diverse church / camp document formats
+    const SLIDE_MARKER_RE = /^(?:\[)?slide\s*#?\s*\d+(?:\s*[-–—:|]\s*(.*))?(?:\])?$/i;
+    const COVER_TITLE_LABEL_RE = /^(?:message\s+title|sermon\s+title|talk\s+title|session\s+title|title|topic)\s*[:\-–—]\s*(.+)$/i;
+    const COVER_KICKER_LABEL_RE = /^(?:event|camp|series|session|empowerment|track|workshop)\s*[:\-–—]\s*(.+)$/i;
+    const COVER_SUB_LABEL_RE = /^(?:speaker|preacher|teacher|facilitator|host|theme|subtitle|date|venue)\s*[:\-–—]\s*(.+)$/i;
+    const CALLOUT_LABEL_RE =
+      /^(big\s+idea|main\s+idea|key\s+truth|core\s+truth|bottom\s+line|one\s+thing|remember|takeaway|declaration|closing\s+challenge|challenge|prayer|action\s+step|key\s+quote)\s*[:\-–—]\s*(.+)$/i;
+
+    function extractMidParagraphScripture(text) {
+      const t = cleanLine(text);
+      const refM = t.match(BIBLE_REF_RE);
+      if (!refM) return null;
+      // Look for a quoted passage (>= 20 chars) inside the same paragraph
+      const quoteM = t.match(/[“"]([^”"]{20,650})[”"]/);
+      if (!quoteM) return null;
+      const verseText = cleanLine(quoteM[1]);
+      const verseRef = cleanLine(refM[0]);
+      const startIdx = Math.min(refM.index || 0, quoteM.index || 0);
+      const endIdx = Math.max((refM.index || 0) + refM[0].length, (quoteM.index || 0) + quoteM[0].length);
+      const before = cleanLine(t.slice(0, startIdx)).replace(/[\s,:\-–—(]+$/, '');
+      const after = cleanLine(t.slice(endIdx)).replace(/^[\s,.;:\-–—)]+/, '');
+      // Only keep preceding text if it's a complete sentence (drop dangling lead-ins like "As Paul says in")
+      const keepBefore = before.length >= 24 && /[.!?]["”’']?$/.test(before) ? before : '';
+      const keepAfter = after.length >= 20 ? after : '';
+      const commentary = cleanLine([keepBefore, keepAfter].filter(Boolean).join(' '));
+      return {
+        verseText: `“${verseText}”`,
+        verseRef,
+        commentary,
+      };
+    }
+
+    // Check if document has explicit visual/structural hierarchy (headings, bold headers, lists, Slide N markers)
+    let hasExplicitStructure = false;
+    for (const blk of rawBlocks) {
+      if (blk.type !== 'line' || !blk.text) continue;
+      const t = cleanLine(blk.text);
+      if (
+        blk.styleKind === 'title' ||
+        blk.styleKind === 'heading1' ||
+        blk.styleKind === 'heading2' ||
+        blk.styleKind === 'heading3' ||
+        blk.isList ||
+        BULLET_STRIP_RE.test(t) ||
+        SLIDE_MARKER_RE.test(t) ||
+        MAIN_PREFIX_RE.test(t) ||
+        CALLOUT_LABEL_RE.test(t) ||
+        (blk.bold && t.length <= 105) ||
+        (blk.fontSize || bodySize) >= bodySize * 1.18
+      ) {
+        hasExplicitStructure = true;
+        break;
+      }
+    }
+
     for (const blk of rawBlocks) {
       if (blk.type === 'break') {
         tokens.push({ kind: 'break' });
         justSawTitle = false;
         continue;
       }
+      if (blk.type === 'gap') {
+        // For completely unformatted plain-text .docx files, blank Enter gaps cleanly separate slides!
+        if (!hasExplicitStructure) {
+          tokens.push({ kind: 'break' });
+          justSawTitle = false;
+        }
+        continue;
+      }
+
       const rawText = cleanLine(blk.text);
-      if (!rawText || isSlideNumberNoise(rawText)) continue;
+      if (!rawText) continue;
+
+      // Explicit "Slide 1", "SLIDE 2: Scripture", "[Slide 3]" markers act as authoritative slide breaks!
+      const slideM = rawText.match(SLIDE_MARKER_RE);
+      if (slideM) {
+        const hint = cleanLine(slideM[1] || '');
+        tokens.push({ kind: 'break', hint });
+        justSawTitle = false;
+        continue;
+      }
+
+      if (isSlideNumberNoise(rawText)) continue;
       if (DOCX_DIVIDER_RE.test(rawText)) {
         tokens.push({ kind: 'break' });
         justSawTitle = false;
@@ -1655,7 +1837,29 @@
       const isLarger = (blk.fontSize || bodySize) >= bodySize * 1.18;
       const isMuchLarger = (blk.fontSize || bodySize) >= bodySize * 1.32;
 
-      // Check inline or standalone Bible scripture first
+      // Explicit opening metadata labels (Title:, Speaker:, Session:, Theme:, etc.)
+      if (!seenFirstLine || justSawTitle) {
+        const titleLbl = text.match(COVER_TITLE_LABEL_RE);
+        if (titleLbl && titleLbl[1].length <= 130) {
+          tokens.push({ kind: 'title', text: cleanLine(titleLbl[1]), raw: blk });
+          seenFirstLine = true;
+          justSawTitle = true;
+          continue;
+        }
+        const kickLbl = text.match(COVER_KICKER_LABEL_RE);
+        if (kickLbl && kickLbl[1].length <= 90) {
+          tokens.push({ kind: 'cover_kicker', text: cleanLine(kickLbl[1]), raw: blk });
+          continue;
+        }
+        const subLbl = text.match(COVER_SUB_LABEL_RE);
+        if (subLbl && subLbl[1].length <= 120) {
+          tokens.push({ kind: 'subtitle', text: cleanLine(subLbl[1]), raw: blk });
+          if (seenFirstLine) justSawTitle = true;
+          continue;
+        }
+      }
+
+      // Check inline, standalone, or mid-paragraph Bible scripture
       const sc = splitInlineScripture(text);
       if (sc && !sc.standalone && sc.verseText.length >= 24) {
         tokens.push({
@@ -1672,6 +1876,35 @@
           kind: 'verse_ref',
           text: sc && sc.verseRef ? sc.verseRef : text,
           label: (sc && sc.label) || '',
+        });
+        seenFirstLine = true;
+        justSawTitle = false;
+        continue;
+      }
+      const midSc = extractMidParagraphScripture(text);
+      if (midSc) {
+        if (midSc.commentary) {
+          tokens.push({ kind: hadManualBullet || isBulletFmt ? 'bullet' : 'prose', text: midSc.commentary, raw: blk });
+        }
+        tokens.push({
+          kind: 'scripture',
+          verseText: midSc.verseText,
+          verseRef: midSc.verseRef,
+          kicker: 'KEY SCRIPTURE',
+        });
+        seenFirstLine = true;
+        justSawTitle = false;
+        continue;
+      }
+
+      // Explicit Callout / Big Idea / Key Truth / Takeaway / Declaration labels
+      const callM = text.match(CALLOUT_LABEL_RE);
+      if (callM && !hadManualBullet && !isBulletFmt) {
+        tokens.push({
+          kind: 'callout',
+          kicker: callM[1].toUpperCase(),
+          text: cleanLine(callM[2]),
+          raw: blk,
         });
         seenFirstLine = true;
         justSawTitle = false;
@@ -1752,6 +1985,13 @@
         (blk.allCaps && text.length >= 4 && text.length <= 95)
       ) {
         tokens.push({ kind: 'heading', level: isMuchLarger ? 1 : 2, text, raw: blk });
+        continue;
+      }
+
+      // Paragraph with a strong inline bold lead-in phrase (e.g. "**Walk by faith.** Trust God even when...")
+      if (blk.leadBold && blk.leadRest && !hadManualBullet && !isBulletFmt) {
+        tokens.push({ kind: 'heading', level: 2, text: blk.leadBold, raw: blk });
+        tokens.push({ kind: 'bullet', text: blk.leadRest, raw: blk });
         continue;
       }
 
@@ -1890,14 +2130,23 @@
     }
 
     let cursor = 0;
-    // Build Opening Cover Slide (Slide 1)
-    if (paired.length > 0 && paired[0].kind === 'title') {
-      const coverItems = [{ role: 'main', text: paired[0].text }];
-      cursor = 1;
+    // Consume any leading break / cover_kicker / title metadata to assemble a clean Cover Slide (Slide 1)
+    let coverKicker = '';
+    while (cursor < paired.length && (paired[cursor].kind === 'break' || paired[cursor].kind === 'cover_kicker')) {
+      if (paired[cursor].kind === 'cover_kicker') coverKicker = paired[cursor].text.toUpperCase();
+      cursor++;
+    }
+
+    if (cursor < paired.length && paired[cursor].kind === 'title') {
+      const coverItems = [{ role: 'main', text: paired[cursor].text }];
+      cursor++;
       let coverSubCount = 0;
-      while (cursor < paired.length && coverSubCount < 3) {
+      while (cursor < paired.length && coverSubCount < 4) {
         const tk = paired[cursor];
-        if (tk.kind === 'subtitle') {
+        if (tk.kind === 'cover_kicker') {
+          if (!coverKicker) coverKicker = tk.text.toUpperCase();
+          cursor++;
+        } else if (tk.kind === 'subtitle') {
           coverItems.push({ role: 'sub', text: tk.text });
           coverSubCount++;
           cursor++;
@@ -1909,10 +2158,10 @@
           break;
         }
       }
-      pushSlide('cover', '', coverItems);
-    } else if (paired.length > 0 && paired[0].kind !== 'scripture') {
+      pushSlide('cover', coverKicker, coverItems);
+    } else if (cursor < paired.length && paired[cursor].kind !== 'scripture') {
       // Document didn't have an explicit cover title — create a clean Camp Cover Slide from filename
-      pushSlide('cover', 'YOUTH IGNITE 2026', [{ role: 'main', text: cleanDocTitle || 'CAMP MESSAGE' }]);
+      pushSlide('cover', coverKicker || 'YOUTH IGNITE 2026', [{ role: 'main', text: cleanDocTitle || 'CAMP MESSAGE' }]);
     }
 
     // Track current open section while walking remaining tokens
@@ -1922,9 +2171,13 @@
     let activeVerses = [];
     let pointCounter = 0;
     let looseProse = [];
+    let pendingHintKicker = '';
+    let parentSectionKicker = '';
 
     function flushLooseProse() {
       if (!looseProse.length) return;
+      const useKicker = pendingHintKicker;
+      pendingHintKicker = '';
       // Sort heading-less paragraphs into balanced multi-slide chunks!
       const expanded = [];
       for (const p of looseProse) {
@@ -1946,11 +2199,11 @@
           i++;
         }
         if (subs.length === 0 && head.length <= 135) {
-          pushSlide('statement', '', [{ role: 'main', text: head }]);
+          pushSlide('statement', useKicker, [{ role: 'main', text: head }]);
         } else {
           const items = [{ role: 'main', text: head }];
           for (const s of subs) items.push({ role: 'sub', text: s });
-          pushSlide('points', '', items);
+          pushSlide('points', useKicker, items);
         }
       }
     }
@@ -1966,9 +2219,10 @@
         flushLooseProse();
         if (activeVerses.length) {
           for (const vr of activeVerses) {
-            pushSlide('scripture', 'KEY SCRIPTURE', [{ role: 'verse', text: vr }]);
+            pushSlide('scripture', pendingHintKicker || 'KEY SCRIPTURE', [{ role: 'verse', text: vr }]);
           }
           activeVerses = [];
+          pendingHintKicker = '';
         }
       }
     }
@@ -1977,6 +2231,22 @@
       const tk = paired[i];
       if (tk.kind === 'break') {
         flushSection();
+        pendingHintKicker = tk.hint ? tk.hint.toUpperCase().slice(0, 42) : '';
+        continue;
+      }
+
+      if (tk.kind === 'callout') {
+        flushSection();
+        const k = tk.kicker || pendingHintKicker || 'KEY TRUTH';
+        pendingHintKicker = '';
+        const chunks = chunkLongText(tk.text, 210);
+        chunks.forEach((ch, ci) => {
+          pushSlide(
+            'statement',
+            chunks.length > 1 ? `${k} (${ci + 1}/${chunks.length})` : k,
+            [{ role: 'main', text: ch }]
+          );
+        });
         continue;
       }
 
@@ -1985,7 +2255,8 @@
         const resumeKicker = activeKicker;
         const hadSubsBefore = activeSubs.length > 0;
         flushSection();
-        pushScriptureSlides(tk.verseText, tk.verseRef, tk.kicker || 'KEY SCRIPTURE');
+        pushScriptureSlides(tk.verseText, tk.verseRef, tk.kicker || pendingHintKicker || 'KEY SCRIPTURE');
+        pendingHintKicker = '';
         const nextTk = paired[i + 1];
         if (resumeHeading !== null && nextTk && nextTk.kind === 'bullet') {
           activeHeading = resumeHeading;
@@ -2002,9 +2273,26 @@
 
       if (tk.kind === 'heading' || tk.kind === 'title') {
         flushSection();
+        // Multi-level hierarchy: if a level-1 section header is immediately followed by a level-2 sub-heading,
+        // emit the level-1 header as a clean Section Divider slide and carry its context to child slides!
+        const nextTk = paired[i + 1];
+        if (tk.level === 1 && nextTk && nextTk.kind === 'heading' && nextTk.level >= 2) {
+          const secKicker = deriveCampKicker(tk.text, 0) || pendingHintKicker || 'SECTION';
+          pendingHintKicker = '';
+          pushSlide('statement', secKicker, [{ role: 'main', text: tk.text }]);
+          parentSectionKicker = tk.text.length <= 36 ? tk.text.toUpperCase() : secKicker;
+          continue;
+        }
+        if (tk.level === 1) parentSectionKicker = '';
         if (!DOCX_SECTION_LABEL_RE.test(tk.text)) pointCounter++;
         activeHeading = tk.text;
-        activeKicker = deriveCampKicker(tk.text, pointCounter);
+        const derived = deriveCampKicker(tk.text, pointCounter);
+        activeKicker =
+          pendingHintKicker ||
+          (tk.level >= 2 && parentSectionKicker
+            ? `${parentSectionKicker}${derived ? ' · ' + derived : ''}`
+            : derived);
+        pendingHintKicker = '';
         activeSubs = [];
         activeVerses = [];
         continue;
@@ -2267,11 +2555,16 @@
 
     report('Sorting into camp-look multi-slide deck...');
     const slides = sortDocxBlocksIntoCampSlides(rawBlocks, file.name);
+    const stats = { cover: 0, scripture: 0, points: 0, statement: 0 };
+    for (const s of slides) {
+      if (stats[s.layout] !== undefined) stats[s.layout]++;
+    }
 
     return {
       sourceName: file.name,
       sourceType: 'docx',
       slides,
+      stats,
     };
   }
 

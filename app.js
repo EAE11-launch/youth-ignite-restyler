@@ -519,9 +519,17 @@
       state.slides = result.slides;
       state.activeIndex = 0;
       showOriginalMode = false;
-      els.importProgress.textContent = isDocx
-        ? `✓ Built ${result.slides.length} camp-styled slides from ${file.name}!`
-        : `✓ Imported ${result.slides.length} slides from ${file.name} with ultra-dim event theme!`;
+      let progressMsg = `✓ Imported ${result.slides.length} slides from ${file.name} with ultra-dim event theme!`;
+      if (isDocx) {
+        const st = result.stats || {};
+        const parts = [];
+        if (st.cover) parts.push(`${st.cover} Cover`);
+        if (st.scripture) parts.push(`${st.scripture} Scripture`);
+        if (st.points) parts.push(`${st.points} Points`);
+        if (st.statement) parts.push(`${st.statement} Big Quote`);
+        progressMsg = `✓ Built ${result.slides.length} camp slides from ${file.name}${parts.length ? ' (' + parts.join(' · ') + ')' : ''}!`;
+      }
+      els.importProgress.textContent = progressMsg;
       renderAll();
       persistState();
     } catch (err) {
