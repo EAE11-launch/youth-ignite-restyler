@@ -474,14 +474,20 @@
   }
 
   /* ========================================================================
-     FILE UPLOAD HANDLER (.PPTX, .PDF, .TXT)
+     FILE UPLOAD HANDLER (.PPTX, .PDF, .DOCX, .TXT)
      ======================================================================== */
   async function handleDeckFile(file) {
     if (!file) return;
     const lower = file.name.toLowerCase();
     els.importProgress.hidden = false;
     els.importProgress.textContent = 'Reading ' + file.name + '...';
-    showBusy('Restyling Speaker Presentation', 'Extracting main points, sub-points & scriptures offline...');
+    const isDocx = lower.endsWith('.docx');
+    showBusy(
+      isDocx ? 'Creating Camp Slides from Word (.DOCX)' : 'Restyling Speaker Presentation',
+      isDocx
+        ? 'Sorting headings, scriptures & points into multiple camp slides offline...'
+        : 'Extracting main points, sub-points & scriptures offline...'
+    );
 
     try {
       let result = null;
@@ -495,18 +501,27 @@
           els.busySub.textContent = msg;
           els.importProgress.textContent = msg;
         });
+      } else if (isDocx) {
+        result = await window.YI_PARSER.parseDocxFile(file, (msg) => {
+          els.busySub.textContent = msg;
+          els.importProgress.textContent = msg;
+        });
+      } else if (lower.endsWith('.doc')) {
+        throw new Error('Legacy .doc files are not supported. Open in Word or Google Docs and Save As .docx first.');
       } else if (lower.endsWith('.txt')) {
         const txt = await file.text();
         result = window.YI_PARSER.parseTextOutline(txt, file.name);
       } else {
-        throw new Error('Please upload a PowerPoint (.pptx), PDF (.pdf), or Text (.txt) file.');
+        throw new Error('Please upload a PowerPoint (.pptx), PDF (.pdf), Word (.docx), or Text (.txt) file.');
       }
 
       state.sourceName = result.sourceName;
       state.slides = result.slides;
       state.activeIndex = 0;
       showOriginalMode = false;
-      els.importProgress.textContent = `✓ Imported ${result.slides.length} slides from ${file.name} with ultra-dim event theme!`;
+      els.importProgress.textContent = isDocx
+        ? `✓ Built ${result.slides.length} camp-styled slides from ${file.name}!`
+        : `✓ Imported ${result.slides.length} slides from ${file.name} with ultra-dim event theme!`;
       renderAll();
       persistState();
     } catch (err) {
@@ -524,7 +539,7 @@
   function baseExportName() {
     return (
       String(state.sourceName || 'YouthIgnite2026_Deck')
-        .replace(/\.(pptx|pdf|txt)$/i, '')
+        .replace(/\.(pptx|pdf|docx|txt)$/i, '')
         .replace(/[^a-zA-Z0-9_-]+/g, '_')
         .slice(0, 48) +
       `_Restyled_${state.cfg.aspect.replace(':', 'x')}`
@@ -970,6 +985,10 @@
     },
     importPdfBlob: async (blob, name) => {
       const f = new File([blob], name || 'test.pdf');
+      await handleDeckFile(f);
+    },
+    importDocxBlob: async (blob, name) => {
+      const f = new File([blob], name || 'test.docx');
       await handleDeckFile(f);
     },
   };

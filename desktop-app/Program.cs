@@ -11,12 +11,12 @@ using System.Threading;
 using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Youth Ignite 2026 - Event Slide Restyler")]
-[assembly: AssemblyDescription("100% Offline PPTX & PDF Event Slide Restyler with Ultra-Dim High-Contrast Templates.")]
+[assembly: AssemblyDescription("100% Offline PPTX, PDF & DOCX Event Slide Restyler with Ultra-Dim High-Contrast Templates.")]
 [assembly: AssemblyProduct("Youth Ignite 2026 Event Slide Restyler")]
 [assembly: AssemblyCompany("Youth Ignite Media Team")]
 [assembly: AssemblyCopyright("Youth Ignite 2026 - Momentum in Motion: UNSTOPPABLE")]
-[assembly: AssemblyVersion("1.2.0.0")]
-[assembly: AssemblyFileVersion("1.2.0.0")]
+[assembly: AssemblyVersion("1.3.0.0")]
+[assembly: AssemblyFileVersion("1.3.0.0")]
 
 namespace YouthIgniteSlideRestylerApp
 {
@@ -314,7 +314,7 @@ namespace YouthIgniteSlideRestylerApp
 
             Label sub = new Label
             {
-                Text = "100% Offline PPTX & PDF Event Slide Restyler\nUltra-Dim Background · High-Contrast Main & Sub Points\nRunning locally at: " + _server.BaseUrl,
+                Text = "100% Offline PPTX, PDF & DOCX Event Slide Restyler\nUltra-Dim Background · Auto Multi-Slide Camp Sorter\nRunning locally at: " + _server.BaseUrl,
                 Font = new Font("Segoe UI", 9.5f),
                 ForeColor = Color.FromArgb(196, 210, 228),
                 Size = new Size(405, 68),
