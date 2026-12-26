@@ -179,7 +179,10 @@
       <section class="panel-box panel-box--cyan">
         <div class="box-head">
           <span class="box-num">04 · SLIDES (<span id="slide-count-lbl">0</span>)</span>
-          <button type="button" class="mini-btn mini-btn--accent" id="btn-add-slide">+ New Slide</button>
+          <div class="mini-actions">
+            <button type="button" class="mini-btn" id="btn-dup-slide" title="Duplicate current slide">Duplicate</button>
+            <button type="button" class="mini-btn mini-btn--accent" id="btn-add-slide">+ New Slide</button>
+          </div>
         </div>
         <div class="slide-list" id="slide-list"></div>
       </section>
@@ -236,6 +239,40 @@
           <input type="text" id="inp-kicker" placeholder="e.g. POINT 01, KEY SCRIPTURE, EMPOWERMENT 1..." />
         </div>
 
+        <!-- PER-SLIDE SECTION SIZE CONTROLS (MAIN / SUB / VERSE) -->
+        <div class="slide-sizes-bar" aria-label="Per-slide section text sizes">
+          <div class="slide-sizes-head">
+            <span class="slide-sizes-title">THIS SLIDE SECTION SIZES</span>
+            <div class="mini-actions">
+              <button type="button" class="mini-btn" id="btn-sz-reset" title="Reset this slide's Main, Sub & Verse sizes to 100%">Reset</button>
+              <button type="button" class="mini-btn mini-btn--accent" id="btn-sz-apply-all" title="Copy this slide's section sizes to every slide">Apply to All</button>
+            </div>
+          </div>
+          <div class="slide-sizes-grid">
+            <div class="sz-ctrl sz-ctrl--main">
+              <div class="sz-ctrl-head">
+                <label for="rng-sz-main">MAIN</label>
+                <strong id="val-sz-main">100%</strong>
+              </div>
+              <input type="range" id="rng-sz-main" min="60" max="160" step="5" value="100" />
+            </div>
+            <div class="sz-ctrl sz-ctrl--sub">
+              <div class="sz-ctrl-head">
+                <label for="rng-sz-sub">SUB</label>
+                <strong id="val-sz-sub">100%</strong>
+              </div>
+              <input type="range" id="rng-sz-sub" min="60" max="160" step="5" value="100" />
+            </div>
+            <div class="sz-ctrl sz-ctrl--verse">
+              <div class="sz-ctrl-head">
+                <label for="rng-sz-verse">VERSE</label>
+                <strong id="val-sz-verse">100%</strong>
+              </div>
+              <input type="range" id="rng-sz-verse" min="60" max="160" step="5" value="100" />
+            </div>
+          </div>
+        </div>
+
         <div class="lines-list" id="lines-list"></div>
       </div>
     </section>
@@ -258,9 +295,13 @@
 
   <!-- FULLSCREEN PRESENTER OVERLAY -->
   <div class="present-overlay" id="present-overlay" hidden>
+    <button type="button" class="present-exit" id="btn-present-exit" aria-label="Exit fullscreen">✕ Exit</button>
     <canvas id="present-canvas" width="1440" height="1080"></canvas>
-    <div class="present-hint">← / → Next &amp; Prev · ESC Exit</div>
+    <div class="present-hint">← / → or Tap Sides to Navigate · ESC Exit</div>
   </div>
+
+  <!-- LIGHTWEIGHT STATUS TOAST -->
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
   <!-- EXPORT BUSY OVERLAY -->
   <div class="busy-overlay" id="busy-overlay" hidden>

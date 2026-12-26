@@ -60,6 +60,7 @@
     selFont: document.getElementById('sel-font'),
     slideCountLbl: document.getElementById('slide-count-lbl'),
     slideList: document.getElementById('slide-list'),
+    btnDupSlide: document.getElementById('btn-dup-slide'),
     btnAddSlide: document.getElementById('btn-add-slide'),
     btnPrevSlide: document.getElementById('btn-prev-slide'),
     btnNextSlide: document.getElementById('btn-next-slide'),
@@ -69,6 +70,14 @@
     previewCanvas: document.getElementById('preview-canvas'),
     originalPreview: document.getElementById('original-preview'),
     inpKicker: document.getElementById('inp-kicker'),
+    rngSzMain: document.getElementById('rng-sz-main'),
+    valSzMain: document.getElementById('val-sz-main'),
+    rngSzSub: document.getElementById('rng-sz-sub'),
+    valSzSub: document.getElementById('val-sz-sub'),
+    rngSzVerse: document.getElementById('rng-sz-verse'),
+    valSzVerse: document.getElementById('val-sz-verse'),
+    btnSzReset: document.getElementById('btn-sz-reset'),
+    btnSzApplyAll: document.getElementById('btn-sz-apply-all'),
     linesList: document.getElementById('lines-list'),
     btnAddMain: document.getElementById('btn-add-main'),
     btnAddSub: document.getElementById('btn-add-sub'),
@@ -80,10 +89,23 @@
     btnPasteApply: document.getElementById('btn-paste-apply'),
     presentOverlay: document.getElementById('present-overlay'),
     presentCanvas: document.getElementById('present-canvas'),
+    btnPresentExit: document.getElementById('btn-present-exit'),
+    toast: document.getElementById('toast'),
     busyOverlay: document.getElementById('busy-overlay'),
     busyTitle: document.getElementById('busy-title'),
     busySub: document.getElementById('busy-sub'),
   };
+
+  let toastTimer = null;
+  function showToast(msg) {
+    if (!els.toast) return;
+    els.toast.textContent = msg;
+    els.toast.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      els.toast.hidden = true;
+    }, 2200);
+  }
 
   /* ========================================================================
      PERSISTENCE (Auto-saves locally + optional Desktop .EXE disk bridge)
@@ -98,6 +120,7 @@
           id: s.id,
           layout: s.layout,
           align: s.align || '',
+          sizes: s.sizes ? { main: s.sizes.main ?? 100, sub: s.sizes.sub ?? 100, verse: s.sizes.verse ?? 100 } : undefined,
           kicker: s.kicker || '',
           items: s.items || [],
           notes: s.notes || '',
@@ -232,6 +255,24 @@
 
   function renderPreviewOnly() {
     const sl = currentSlide();
+    // If Days (or another embedded font) isn't loaded in Canvas yet, load and repaint immediately
+    if (
+      state.cfg.fontPreset === 'days' &&
+      document.fonts &&
+      typeof document.fonts.check === 'function' &&
+      !document.fonts.check('700 48px "Days"')
+    ) {
+      window.YI_RESTYLER.ensureFontsLoaded('days').then(() => {
+        window.YI_RESTYLER.renderSlideToCanvas(
+          els.previewCanvas,
+          currentSlide(),
+          state.activeIndex,
+          state.slides.length,
+          state.cfg,
+          customBgImg
+        );
+      });
+    }
     window.YI_RESTYLER.renderSlideToCanvas(
       els.previewCanvas,
       sl,
@@ -322,11 +363,46 @@
       });
       els.slideList.appendChild(row);
     });
+    const activeRow = els.slideList.querySelector('.slide-row.is-active');
+    if (activeRow && els.slideList.scrollHeight > els.slideList.clientHeight) {
+      const top = activeRow.offsetTop;
+      const bot = top + activeRow.offsetHeight;
+      if (top < els.slideList.scrollTop) {
+        els.slideList.scrollTop = top;
+      } else if (bot > els.slideList.scrollTop + els.slideList.clientHeight) {
+        els.slideList.scrollTop = bot - els.slideList.clientHeight;
+      }
+    }
+  }
+
+  function ensureSlideSizes(sl) {
+    if (!sl.sizes) sl.sizes = { main: 100, sub: 100, verse: 100 };
+    if (typeof sl.sizes.main !== 'number') sl.sizes.main = 100;
+    if (typeof sl.sizes.sub !== 'number') sl.sizes.sub = 100;
+    if (typeof sl.sizes.verse !== 'number') sl.sizes.verse = 100;
+    return sl.sizes;
+  }
+
+  function syncSlideSizeControls(sl) {
+    const sz = ensureSlideSizes(sl);
+    if (els.rngSzMain) {
+      els.rngSzMain.value = sz.main;
+      els.valSzMain.textContent = sz.main + '%';
+    }
+    if (els.rngSzSub) {
+      els.rngSzSub.value = sz.sub;
+      els.valSzSub.textContent = sz.sub + '%';
+    }
+    if (els.rngSzVerse) {
+      els.rngSzVerse.value = sz.verse;
+      els.valSzVerse.textContent = sz.verse + '%';
+    }
   }
 
   function renderLineEditor() {
     const sl = currentSlide();
     els.inpKicker.value = sl.kicker || '';
+    syncSlideSizeControls(sl);
 
     document.querySelectorAll('[data-layout]').forEach((b) => {
       b.classList.toggle('is-active', b.dataset.layout === (sl.layout || 'points'));
@@ -595,8 +671,9 @@
     persistState();
   });
 
-  els.selFont.addEventListener('change', () => {
+  els.selFont.addEventListener('change', async () => {
     state.cfg.fontPreset = els.selFont.value;
+    await window.YI_RESTYLER.ensureFontsLoaded(state.cfg.fontPreset);
     renderPreviewOnly();
     persistState();
   });
@@ -625,6 +702,7 @@
       state.activeIndex--;
       showOriginalMode = false;
       renderAll();
+      persistState();
     }
   });
   els.btnNextSlide.addEventListener('click', () => {
@@ -632,6 +710,7 @@
       state.activeIndex++;
       showOriginalMode = false;
       renderAll();
+      persistState();
     }
   });
 
@@ -654,10 +733,69 @@
     persistState();
   });
 
+  // Per-slide Main / Sub / Verse section sizes
+  function wireSlideSizeSlider(rngEl, valEl, key) {
+    if (!rngEl) return;
+    rngEl.addEventListener('input', () => {
+      const sz = ensureSlideSizes(currentSlide());
+      sz[key] = Number(rngEl.value);
+      valEl.textContent = sz[key] + '%';
+      renderPreviewOnly();
+      persistState();
+    });
+  }
+  wireSlideSizeSlider(els.rngSzMain, els.valSzMain, 'main');
+  wireSlideSizeSlider(els.rngSzSub, els.valSzSub, 'sub');
+  wireSlideSizeSlider(els.rngSzVerse, els.valSzVerse, 'verse');
+
+  if (els.btnSzReset) {
+    els.btnSzReset.addEventListener('click', () => {
+      const sl = currentSlide();
+      sl.sizes = { main: 100, sub: 100, verse: 100 };
+      syncSlideSizeControls(sl);
+      renderPreviewOnly();
+      persistState();
+      showToast('Reset slide section sizes to 100%');
+    });
+  }
+
+  if (els.btnSzApplyAll) {
+    els.btnSzApplyAll.addEventListener('click', () => {
+      const curSz = ensureSlideSizes(currentSlide());
+      state.slides.forEach((s) => {
+        s.sizes = { main: curSz.main, sub: curSz.sub, verse: curSz.verse };
+      });
+      persistState();
+      showToast(`Applied sizes (Main ${curSz.main}% · Sub ${curSz.sub}% · Verse ${curSz.verse}%) to all ${state.slides.length} slides`);
+    });
+  }
+
+  if (els.btnDupSlide) {
+    els.btnDupSlide.addEventListener('click', () => {
+      const src = currentSlide();
+      const copy = {
+        id: 'sl-' + Date.now(),
+        layout: src.layout || 'points',
+        align: src.align || '',
+        sizes: src.sizes ? { ...src.sizes } : { main: 100, sub: 100, verse: 100 },
+        kicker: src.kicker || '',
+        items: (src.items || []).map((x) => ({ role: x.role, text: x.text })),
+        notes: src.notes || '',
+      };
+      state.slides.splice(state.activeIndex + 1, 0, copy);
+      state.activeIndex++;
+      renderAll();
+      persistState();
+      showToast('Duplicated current slide');
+    });
+  }
+
   els.btnAddSlide.addEventListener('click', () => {
     state.slides.splice(state.activeIndex + 1, 0, {
       id: 'sl-' + Date.now(),
       layout: 'points',
+      align: state.cfg.textAlign || '',
+      sizes: { main: 100, sub: 100, verse: 100 },
       kicker: '',
       items: [
         { role: 'main', text: 'NEW MAIN POINT' },
@@ -669,21 +807,21 @@
     persistState();
   });
 
-  els.btnAddMain.addEventListener('click', () => {
-    currentSlide().items.push({ role: 'main', text: 'NEW MAIN POINT' });
+  function addLineAndFocus(role, defaultText) {
+    currentSlide().items.push({ role, text: defaultText });
     renderAll();
     persistState();
-  });
-  els.btnAddSub.addEventListener('click', () => {
-    currentSlide().items.push({ role: 'sub', text: 'New sub-point explanation' });
-    renderAll();
-    persistState();
-  });
-  els.btnAddVerse.addEventListener('click', () => {
-    currentSlide().items.push({ role: 'verse', text: 'Matthew 28:19–20' });
-    renderAll();
-    persistState();
-  });
+    const inputs = els.linesList.querySelectorAll('.line-input');
+    const last = inputs[inputs.length - 1];
+    if (last) {
+      last.focus();
+      last.select();
+    }
+  }
+
+  els.btnAddMain.addEventListener('click', () => addLineAndFocus('main', 'NEW MAIN POINT'));
+  els.btnAddSub.addEventListener('click', () => addLineAndFocus('sub', 'New sub-point explanation'));
+  els.btnAddVerse.addEventListener('click', () => addLineAndFocus('verse', 'Matthew 28:19–20'));
 
   // Paste outline modal
   const closePaste = () => { els.pasteModal.hidden = true; };
@@ -763,6 +901,28 @@
   }
 
   els.btnPresent.addEventListener('click', enterPresent);
+  if (els.btnPresentExit) {
+    els.btnPresentExit.addEventListener('click', (e) => {
+      e.stopPropagation();
+      exitPresent();
+    });
+  }
+  els.presentOverlay.addEventListener('click', (e) => {
+    if (e.target === els.btnPresentExit) return;
+    const rect = els.presentOverlay.getBoundingClientRect();
+    const relX = (e.clientX - rect.left) / Math.max(1, rect.width);
+    if (relX < 0.28) {
+      if (state.activeIndex > 0) {
+        state.activeIndex--;
+        renderAll();
+      }
+    } else {
+      if (state.activeIndex < state.slides.length - 1) {
+        state.activeIndex++;
+        renderAll();
+      }
+    }
+  });
   document.addEventListener('fullscreenchange', () => {
     if (!document.fullscreenElement && isPresenting) {
       isPresenting = false;
@@ -793,7 +953,15 @@
   window.__YI_RESTYLER_QA__ = {
     getState: () => state,
     setSlide: (idx) => { state.activeIndex = idx; renderAll(); },
-    setCfg: (patch) => { state.cfg = { ...state.cfg, ...patch }; renderAll(); },
+    setCfg: async (patch) => {
+      state.cfg = { ...state.cfg, ...patch };
+      await window.YI_RESTYLER.ensureFontsLoaded(state.cfg.fontPreset);
+      renderAll();
+    },
+    setSlideSizes: (sizes) => {
+      currentSlide().sizes = { main: 100, sub: 100, verse: 100, ...sizes };
+      renderAll();
+    },
     exportPptxBlob: () => window.YI_RESTYLER.exportRestyledPptx(state.slides, state.cfg, customBgImg),
     exportPdfBlob: () => window.YI_RESTYLER.exportRestyledPdf(state.slides, state.cfg, customBgImg),
     importPptxBlob: async (blob, name) => {
@@ -808,7 +976,8 @@
 
   async function init() {
     await loadInitialState();
-    await document.fonts.ready;
+    await window.YI_RESTYLER.ensureFontsLoaded(state.cfg.fontPreset);
+    await window.YI_RESTYLER.ensureFontsLoaded();
     renderAll();
   }
 

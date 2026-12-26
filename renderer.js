@@ -253,7 +253,7 @@
      ======================================================================== */
   function getFontFamilies(fontPreset) {
     if (fontPreset === 'days') {
-      return { main: '"Days", "Barlow Condensed", sans-serif', sub: '"Days", "Inter", "Segoe UI", sans-serif', weightMain: 700, weightSub: 400 };
+      return { main: '"Days", "Montserrat", sans-serif', sub: '"Days", "Inter", "Segoe UI", sans-serif', weightMain: 700, weightSub: 400 };
     }
     if (fontPreset === 'montserrat') {
       return { main: '"Montserrat", sans-serif', sub: '"Inter", "Segoe UI", sans-serif', weightMain: 800, weightSub: 500 };
@@ -265,11 +265,47 @@
     return { main: '"Barlow Condensed", "Bahnschrift Condensed", sans-serif', sub: '"Inter", "Segoe UI", sans-serif', weightMain: 900, weightSub: 500 };
   }
 
+  let _fontsPreloadPromise = null;
+  async function ensureFontsLoaded(fontPreset) {
+    if (typeof document === 'undefined' || !document.fonts) return;
+    try {
+      const specs = [
+        '700 48px "Days"',
+        '400 32px "Days"',
+        '900 48px "Barlow Condensed"',
+        '700 48px "Barlow Condensed"',
+        '800 48px "Montserrat"',
+        '700 28px "Montserrat"',
+        '800 48px "Inter"',
+        '500 32px "Inter"',
+      ];
+      if (fontPreset === 'days') {
+        await Promise.all([
+          document.fonts.load('700 48px "Days"', 'UNSTOPPABLE 123'),
+          document.fonts.load('400 32px "Days"', 'Surrender aligns your direction'),
+        ]);
+      } else if (!_fontsPreloadPromise) {
+        _fontsPreloadPromise = Promise.all(specs.map((s) => document.fonts.load(s, 'AaBbCc123').catch(() => [])));
+        await _fontsPreloadPromise;
+      }
+      await document.fonts.ready;
+    } catch {}
+  }
+
   function resolveAlign(slide, cfg) {
     const raw = (slide && slide.align) || (cfg && cfg.textAlign) || '';
     if (raw === 'left' || raw === 'center' || raw === 'right') return raw;
     const layout = (slide && slide.layout) || 'points';
     return layout === 'cover' || layout === 'statement' ? 'center' : 'left';
+  }
+
+  function resolveSlideSizes(slide) {
+    const s = (slide && slide.sizes) || {};
+    return {
+      main: clamp(Number(s.main ?? 100), 60, 160) / 100,
+      sub: clamp(Number(s.sub ?? 100), 60, 160) / 100,
+      verse: clamp(Number(s.verse ?? 100), 60, 160) / 100,
+    };
   }
 
   function renderSlideToCanvas(canvas, slide, slideIndex, totalSlides, cfg, customBgImage = null) {
@@ -301,6 +337,7 @@
     const verseColor = cfg.verseColor || theme.defaultVerse;
     const subAlpha = clamp((Number(cfg.subBrightness ?? 82)) / 100, 0.45, 0.96);
     const scaleMul = clamp((Number(cfg.textScale ?? 100)) / 100, 0.65, 1.45);
+    const szMul = resolveSlideSizes(slide);
     const layout = slide.layout || 'points';
     const align = resolveAlign(slide, cfg);
     const items = Array.isArray(slide.items) ? slide.items : [];
@@ -316,9 +353,11 @@
     /* --- LAYOUT 1: COVER / MESSAGE TITLE SLIDE --- */
     if (layout === 'cover') {
       const mainItems = items.filter((x) => x.role === 'main');
-      const subItems = items.filter((x) => x.role !== 'main');
+      const subItems = items.filter((x) => x.role === 'sub');
+      const verseItems = items.filter((x) => x.role === 'verse');
       const titleText = mainItems.map((x) => x.text).join(' ') || (items[0] ? items[0].text : 'MESSAGE TITLE');
       const subText = subItems.map((x) => x.text).join('  ·  ');
+      const verseText = verseItems.map((x) => x.text).join('  ·  ');
 
       c.save();
       // Kicker / Event Eyebrow
@@ -327,21 +366,21 @@
       c.font = '800 20px "Montserrat", sans-serif';
       c.textAlign = align;
       c.textBaseline = 'middle';
-      c.fillText(kicker, anchorX, H * 0.30);
+      c.fillText(kicker, anchorX, H * 0.27);
 
       // Auto-fit blazing bright Main Title
-      let titleSize = Math.round(118 * scaleMul);
+      let titleSize = Math.round(118 * scaleMul * szMul.main);
       let titleLines = [];
-      while (titleSize > 52) {
+      while (titleSize > 48) {
         c.font = `${fonts.weightMain} ${titleSize}px ${fonts.main}`;
         titleLines = wrapLines(c, titleText.toUpperCase(), contentW * 0.94);
-        if (titleLines.length * (titleSize * 1.06) <= H * 0.38) break;
+        if (titleLines.length * (titleSize * 1.06) <= H * 0.48) break;
         titleSize -= 6;
       }
 
       const lineH = titleSize * 1.06;
       const totalTitleH = titleLines.length * lineH;
-      let ty = H * 0.50 - totalTitleH * 0.5 - (subText ? 22 : 0);
+      let ty = H * 0.49 - totalTitleH * 0.5 - (subText || verseText ? 26 : 0);
 
       c.fillStyle = mainColor;
       c.shadowColor = 'rgba(0,0,0,0.95)';
@@ -366,17 +405,31 @@
       drawRoundedRect(c, ruleX, ty + 18, ruleW, 4, 2);
       c.fill();
 
+      let belowY = ty + 48;
+
       // Distinct Softer-Color Subtitle / Speaker
       if (subText) {
-        const subSz = Math.round(34 * scaleMul);
+        const subSz = Math.round(34 * scaleMul * szMul.sub);
         c.font = `${fonts.weightSub || 600} ${subSz}px ${fonts.sub}`;
         c.fillStyle = rgbaStr(subColor, subAlpha);
         c.textAlign = align;
         const sLines = wrapLines(c, subText, contentW * 0.86);
-        let sy = ty + 48;
         for (const sl of sLines) {
-          c.fillText(sl, anchorX, sy);
-          sy += subSz * 1.32;
+          c.fillText(sl, anchorX, belowY);
+          belowY += subSz * 1.32;
+        }
+      }
+
+      if (verseText) {
+        const vSz = Math.round(26 * scaleMul * szMul.verse);
+        c.font = `800 ${vSz}px "Montserrat", sans-serif`;
+        c.fillStyle = verseColor;
+        c.textAlign = align;
+        const vLines = wrapLines(c, '✦  ' + verseText.toUpperCase(), contentW * 0.86);
+        belowY += subText ? 12 : 0;
+        for (const vl of vLines) {
+          c.fillText(vl, anchorX, belowY);
+          belowY += vSz * 1.3;
         }
       }
       c.restore();
@@ -395,17 +448,18 @@
       const quoteX = align === 'right' ? W - padX - 44 : align === 'center' ? W * 0.5 : padX + 44;
 
       // Auto-fit crisp blazing bright Scripture text
-      let vSize = Math.round(56 * scaleMul);
+      let vSize = Math.round(56 * scaleMul * szMul.main);
       let vLines = [];
-      while (vSize > 28) {
+      while (vSize > 26) {
         c.font = `${fonts.weightSub === 400 ? 400 : 700} ${vSize}px ${fonts.sub}`;
         vLines = wrapLines(c, bodyStr, quoteW);
-        if (vLines.length * (vSize * 1.38) <= availH - 170) break;
+        if (vLines.length * (vSize * 1.38) <= availH - 140) break;
         vSize -= 3;
       }
 
       const lh = vSize * 1.38;
-      const blockH = vLines.length * lh + (refStr ? 86 : 0);
+      const refSz = Math.round(28 * scaleMul * szMul.verse);
+      const blockH = vLines.length * lh + (refStr ? refSz + 54 : 0);
       const startY = padTop + Math.max(0, (availH - blockH) * 0.46);
 
       if (align === 'center') {
@@ -428,6 +482,7 @@
       }
 
       // Blazing Bright Verse Body (High Contrast!)
+      c.font = `${fonts.weightSub === 400 ? 400 : 700} ${vSize}px ${fonts.sub}`;
       c.fillStyle = mainColor;
       c.shadowColor = 'rgba(0,0,0,0.94)';
       c.shadowBlur = 18;
@@ -440,13 +495,13 @@
       }
       c.shadowBlur = 0;
 
-      // Distinct Glowing Reference Badge
+      // Distinct Glowing Reference Badge (em-dash always on the LEFT start of text!)
       if (refStr) {
         const refY = y + 30;
-        c.font = `800 ${Math.round(28 * scaleMul)}px "Montserrat", sans-serif`;
+        c.font = `800 ${refSz}px "Montserrat", sans-serif`;
         c.fillStyle = verseColor;
         c.textAlign = align;
-        c.fillText(align === 'right' ? refStr.toUpperCase() + '  —' : '—  ' + refStr.toUpperCase(), quoteX, refY);
+        c.fillText('—  ' + refStr.toUpperCase(), quoteX, refY);
       }
 
       c.restore();
@@ -456,22 +511,24 @@
     /* --- LAYOUT 3: BIG STATEMENT / TAKEAWAY SLIDE --- */
     if (layout === 'statement') {
       const mainItems = items.filter((x) => x.role === 'main');
-      const subItems = items.filter((x) => x.role !== 'main');
+      const subItems = items.filter((x) => x.role === 'sub');
+      const verseItems = items.filter((x) => x.role === 'verse');
       const stmtText = mainItems.map((x) => x.text).join(' ') || (items[0] ? items[0].text : '');
       const subText = subItems.map((x) => x.text).join(' · ');
+      const verseText = verseItems.map((x) => x.text).join(' · ');
 
       c.save();
-      let stSize = Math.round(92 * scaleMul);
+      let stSize = Math.round(92 * scaleMul * szMul.main);
       let stLines = [];
-      while (stSize > 44) {
+      while (stSize > 40) {
         c.font = `${fonts.weightMain} ${stSize}px ${fonts.main}`;
         stLines = wrapLines(c, stmtText.toUpperCase(), contentW * 0.92);
-        if (stLines.length * (stSize * 1.12) <= availH - 160) break;
+        if (stLines.length * (stSize * 1.12) <= availH - 130) break;
         stSize -= 5;
       }
 
       const lh = stSize * 1.12;
-      const totalH = stLines.length * lh + (subText ? 90 : 0);
+      const totalH = stLines.length * lh + (subText ? 84 : 0) + (verseText ? 54 : 0);
       let y = padTop + Math.max(0, (availH - totalH) * 0.48);
 
       if (slide.kicker) {
@@ -494,16 +551,29 @@
       }
       c.shadowBlur = 0;
 
+      let sy = y + 32;
       if (subText) {
-        const subSz = Math.round(32 * scaleMul);
+        const subSz = Math.round(32 * scaleMul * szMul.sub);
         c.font = `${fonts.weightSub || 600} ${subSz}px ${fonts.sub}`;
         c.fillStyle = rgbaStr(subColor, subAlpha);
         c.textAlign = align;
         const sLines = wrapLines(c, subText, contentW * 0.85);
-        let sy = y + 32;
         for (const sl of sLines) {
           c.fillText(sl, anchorX, sy);
           sy += subSz * 1.34;
+        }
+      }
+
+      if (verseText) {
+        const vSz = Math.round(26 * scaleMul * szMul.verse);
+        c.font = `800 ${vSz}px "Montserrat", sans-serif`;
+        c.fillStyle = verseColor;
+        c.textAlign = align;
+        const vLines = wrapLines(c, '✦  ' + verseText.toUpperCase(), contentW * 0.85);
+        sy += subText ? 12 : 0;
+        for (const vl of vLines) {
+          c.fillText(vl, anchorX, sy);
+          sy += vSz * 1.3;
         }
       }
 
@@ -523,16 +593,16 @@
       measuredBlocks = [];
       totalBlockH = slide.kicker ? 44 : 0;
 
-      const mainSz = Math.round(72 * scaleMul * fitFactor);
-      const subSz = Math.round(38 * scaleMul * fitFactor);
-      const verseSz = Math.round(28 * scaleMul * fitFactor);
+      const mainSz = Math.round(72 * scaleMul * szMul.main * fitFactor);
+      const subSz = Math.round(38 * scaleMul * szMul.sub * fitFactor);
+      const verseSz = Math.round(28 * scaleMul * szMul.verse * fitFactor);
 
       for (let idx = 0; idx < items.length; idx++) {
         const it = items[idx];
         const prev = idx > 0 ? items[idx - 1] : null;
         if (it.role === 'main') {
           c.font = `${fonts.weightMain} ${mainSz}px ${fonts.main}`;
-          const lines = wrapLines(c, it.text, contentW - 24);
+          const lines = wrapLines(c, it.text, contentW - 28);
           const lh = mainSz * 1.08;
           const gapBefore = prev ? Math.round(34 * fitFactor) : 0;
           const h = gapBefore + lines.length * lh + Math.round(18 * fitFactor);
@@ -540,16 +610,17 @@
           totalBlockH += h;
         } else if (it.role === 'verse') {
           c.font = `800 ${verseSz}px "Montserrat", sans-serif`;
-          const lines = wrapLines(c, it.text, contentW - 40);
+          const lines = wrapLines(c, '✦  ' + it.text, contentW - 40);
           const lh = verseSz * 1.3;
           const gapBefore = prev ? Math.round(20 * fitFactor) : 0;
           const h = gapBefore + lines.length * lh + 8;
           measuredBlocks.push({ role: 'verse', lines, size: verseSz, lh, gapBefore, h });
           totalBlockH += h;
         } else {
-          // Sub-Point (indented with clean distinct marker)
+          // Sub-Point (reserve comfortable space for the left-side bullet dot!)
           c.font = `${fonts.weightSub || 500} ${subSz}px ${fonts.sub}`;
-          const lines = wrapLines(c, it.text, align === 'center' ? contentW - 40 : contentW - 64);
+          const subMaxW = align === 'center' ? contentW - 40 : contentW - 76;
+          const lines = wrapLines(c, it.text, subMaxW);
           const lh = subSz * 1.34;
           const gapBefore = prev && prev.role === 'main' ? Math.round(18 * fitFactor) : Math.round(14 * fitFactor);
           const h = gapBefore + lines.length * lh;
@@ -640,26 +711,32 @@
         c.textAlign = align;
         c.textBaseline = 'top';
         for (const l of blk.lines) {
-          c.fillText(align === 'right' ? l + '  ✦' : '✦  ' + l, vX, curY);
+          c.fillText(l, vX, curY);
           curY += blk.lh;
         }
         curY += 8;
       } else {
         // SUB-POINT: Distinct Color, Softer Brightness than Main Point!
+        // Bullet ALWAYS sits on the LEFT (leading) side of the text, even when right-aligned!
+        const subX = align === 'right' ? W - padX - 26 : align === 'center' ? W * 0.5 : padX + 64;
+        const bulletR = Math.max(4, blk.size * 0.14);
+        c.font = `${fonts.weightSub || 500} ${blk.size}px ${fonts.sub}`;
+
         if (align === 'left') {
           c.fillStyle = rgbaStr(theme.accentSecondary, subAlpha * 0.92);
           c.beginPath();
-          c.arc(padX + 40, curY + blk.size * 0.56, Math.max(4, blk.size * 0.14), 0, Math.PI * 2);
+          c.arc(padX + 40, curY + blk.size * 0.56, bulletR, 0, Math.PI * 2);
           c.fill();
-        } else if (align === 'right') {
+        } else if (align === 'right' && blk.lines.length > 0) {
+          const firstLineW = c.measureText(blk.lines[0]).width;
+          const dotGap = Math.max(18, blk.size * 0.52);
+          const dotX = Math.max(padX + bulletR + 4, subX - firstLineW - dotGap);
           c.fillStyle = rgbaStr(theme.accentSecondary, subAlpha * 0.92);
           c.beginPath();
-          c.arc(W - padX - 40, curY + blk.size * 0.56, Math.max(4, blk.size * 0.14), 0, Math.PI * 2);
+          c.arc(dotX, curY + blk.size * 0.56, bulletR, 0, Math.PI * 2);
           c.fill();
         }
 
-        const subX = align === 'right' ? W - padX - 64 : align === 'center' ? W * 0.5 : padX + 64;
-        c.font = `${fonts.weightSub || 500} ${blk.size}px ${fonts.sub}`;
         c.fillStyle = rgbaStr(subColor, subAlpha);
         c.shadowColor = 'rgba(0, 0, 0, 0.85)';
         c.shadowBlur = 10;
@@ -792,7 +869,7 @@
      Embeds the exact ultra-dim event backdrop + real editable Main/Sub text!
      ======================================================================== */
   async function exportRestyledPptx(slides, cfg, customBgImage = null, onProgress = () => {}) {
-    await document.fonts.ready;
+    await ensureFontsLoaded(cfg.fontPreset);
     const { W, H } = getDimensions(cfg.aspect || '4:3');
     const theme = THEMES[cfg.themeId] || THEMES['youth-ignite'];
 
@@ -851,27 +928,27 @@
       }
 
       const densityShrink = items.length > 6 ? 0.78 : items.length > 4 ? 0.88 : 1.0;
+      const szMul = resolveSlideSizes(sl);
 
       for (const it of items) {
         if (it.role === 'main') {
           const basePt = sl.layout === 'cover' ? 52 : sl.layout === 'statement' ? 44 : sl.layout === 'scripture' ? 30 : 38;
-          const sz = Math.round(basePt * fontScale * densityShrink) * 100;
+          const sz = Math.round(basePt * fontScale * szMul.main * densityShrink) * 100;
           const txt = sl.layout === 'cover' || sl.layout === 'statement' ? it.text.toUpperCase() : it.text;
           pXml.push(
             `<a:p><a:pPr algn="${align}" spcBef="800" spcAft="600"/><a:r><a:rPr lang="en-US" sz="${sz}" b="1"><a:solidFill><a:srgbClr val="${mainHex}"/></a:solidFill><a:latin typeface="${escXml(mainFont)}"/></a:rPr><a:t>${escXml(txt)}</a:t></a:r></a:p>`
           );
         } else if (it.role === 'verse') {
-          const sz = Math.round(20 * fontScale * densityShrink) * 100;
+          const sz = Math.round(20 * fontScale * szMul.verse * densityShrink) * 100;
           pXml.push(
             `<a:p><a:pPr algn="${align}" spcBef="1000" spcAft="400"/><a:r><a:rPr lang="en-US" sz="${sz}" b="1"><a:solidFill><a:srgbClr val="${verseHex}"/></a:solidFill><a:latin typeface="Montserrat"/></a:rPr><a:t>${escXml('— ' + it.text.toUpperCase())}</a:t></a:r></a:p>`
           );
         } else {
-          const sz = Math.round(22 * fontScale * densityShrink) * 100;
-          const bulletText = isCenter ? it.text : isRight ? it.text + '  ◂' : '▸  ' + it.text;
+          const sz = Math.round(22 * fontScale * szMul.sub * densityShrink) * 100;
+          const bulletText = isCenter ? it.text : '▸  ' + it.text;
           const marL = isCenter || isRight ? '0' : '274320';
-          const marR = isRight ? '274320' : '0';
           pXml.push(
-            `<a:p><a:pPr algn="${align}" marL="${marL}" marR="${marR}" spcBef="350" spcAft="350"/><a:r><a:rPr lang="en-US" sz="${sz}" b="0"><a:solidFill><a:srgbClr val="${subHex}"/></a:solidFill><a:latin typeface="${escXml(subFont)}"/></a:rPr><a:t>${escXml(bulletText)}</a:t></a:r></a:p>`
+            `<a:p><a:pPr algn="${align}" marL="${marL}" spcBef="350" spcAft="350"/><a:r><a:rPr lang="en-US" sz="${sz}" b="0"><a:solidFill><a:srgbClr val="${subHex}"/></a:solidFill><a:latin typeface="${escXml(subFont)}"/></a:rPr><a:t>${escXml(bulletText)}</a:t></a:r></a:p>`
           );
         }
       }
@@ -1044,7 +1121,7 @@
      Pixel-exact poster fonts & contrast -> Drop straight into LED Wall Controller!
      ======================================================================== */
   async function exportRestyledPdf(slides, cfg, customBgImage = null, onProgress = () => {}) {
-    await document.fonts.ready;
+    await ensureFontsLoaded(cfg.fontPreset);
     const { W, H } = getDimensions(cfg.aspect || '4:3');
     const ptW = W === 1440 ? 720 : 960;
     const ptH = 540;
@@ -1135,7 +1212,7 @@
      5. EXPORT ALL SLIDES AS CRISP PNG IMAGES (.ZIP)
      ======================================================================== */
   async function exportSlidesPngZip(slides, cfg, customBgImage = null, onProgress = () => {}) {
-    await document.fonts.ready;
+    await ensureFontsLoaded(cfg.fontPreset);
     const workCanvas = document.createElement('canvas');
     const files = [];
 
@@ -1152,6 +1229,7 @@
   global.YI_RESTYLER = {
     THEMES,
     getDimensions,
+    ensureFontsLoaded,
     renderSlideToCanvas,
     exportRestyledPptx,
     exportRestyledPdf,
