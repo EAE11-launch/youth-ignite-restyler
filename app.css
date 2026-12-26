@@ -895,15 +895,244 @@ input[type='range'] {
 @media (max-width: 960px) {
   html,
   body {
-    overflow: auto;
+    height: auto;
+    min-height: 100%;
+    overflow-x: hidden;
+    overflow-y: auto;
   }
+
+  .topbar {
+    height: auto;
+    padding: 12px 14px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .brand {
+    flex: 0 0 auto;
+    width: 100%;
+  }
+
+  .top-meta {
+    width: 100%;
+  }
+
+  .deck-pill {
+    display: block;
+    width: 100%;
+    text-align: center;
+  }
+
+  .top-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+  }
+
+  .top-actions .btn {
+    width: 100%;
+    padding: 10px 6px;
+    font-size: 10.5px;
+    letter-spacing: 0.02em;
+    text-align: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   .workspace {
     height: auto;
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    overflow: visible;
   }
+
   .sidebar,
   .stage-pane {
     height: auto;
+    width: 100%;
+    min-width: 0;
     overflow: visible;
+    padding: 12px;
+  }
+
+  .sidebar {
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .panel-box,
+  .stage-card,
+  .editor-card {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .box-head {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .dropzone {
+    padding: 14px 12px;
+  }
+
+  .dz-copy {
+    min-width: 0;
+  }
+
+  .slide-list {
+    max-height: 240px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .stage-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .nav-group {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .layout-group {
+    width: 100%;
+    display: flex;
+  }
+
+  .layout-group .seg-btn {
+    flex: 1;
+    text-align: center;
+    padding: 8px 5px;
+    font-size: 10.5px;
+  }
+
+  .preview-frame {
+    max-width: 100%;
+  }
+
+  button,
+  .mini-upload,
+  .dropzone {
+    touch-action: manipulation;
+  }
+}
+
+@media (max-width: 600px) {
+  .two-col-controls {
+    grid-template-columns: 1fr;
+  }
+
+  .ratio-toggle {
+    display: flex;
+    width: 100%;
+  }
+
+  .ratio-toggle .seg-btn {
+    flex: 1;
+    text-align: center;
+    padding: 8px 6px;
+  }
+
+  .field-row select,
+  .kicker-row input,
+  .line-input,
+  #paste-textarea {
+    font-size: 16px;
+  }
+
+  .field-row select {
+    padding: 9px 10px;
+  }
+
+  .mini-btn {
+    padding: 7px 10px;
+    font-size: 10.5px;
+  }
+
+  .sl-ops {
+    gap: 5px;
+  }
+
+  .icon-btn {
+    width: 30px;
+    height: 30px;
+    font-size: 12px;
+  }
+
+  .editor-add-btns {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .editor-add-btns .mini-btn {
+    flex: 1;
+    text-align: center;
+    padding: 8px 6px;
+  }
+
+  .kicker-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 5px;
+  }
+
+  .line-item {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    padding: 10px;
+  }
+
+  .role-pills {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .line-item .sl-ops {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .line-input {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    padding: 9px 10px;
+  }
+
+  .r-pill {
+    padding: 7px 10px;
+    font-size: 10.5px;
+  }
+
+  .modal-box {
+    padding: 14px;
+  }
+
+  .modal-foot {
+    flex-wrap: wrap;
+  }
+
+  .modal-foot .btn {
+    flex: 1;
+    text-align: center;
+  }
+}
+
+@media (max-width: 380px) {
+  .topbar {
+    padding: 10px 10px;
+  }
+
+  .top-actions .btn {
+    font-size: 9.8px;
+    padding: 9px 5px;
+  }
+
+  .sidebar,
+  .stage-pane {
+    padding: 10px;
   }
 }
