@@ -252,14 +252,24 @@
      2. HIGH-CONTRAST SLIDE RENDERER (Main Points Brighter, Sub-Points Distinct)
      ======================================================================== */
   function getFontFamilies(fontPreset) {
+    if (fontPreset === 'days') {
+      return { main: '"Days", "Barlow Condensed", sans-serif', sub: '"Days", "Inter", "Segoe UI", sans-serif', weightMain: 700, weightSub: 400 };
+    }
     if (fontPreset === 'montserrat') {
-      return { main: '"Montserrat", sans-serif', sub: '"Inter", "Segoe UI", sans-serif', weightMain: 800 };
+      return { main: '"Montserrat", sans-serif', sub: '"Inter", "Segoe UI", sans-serif', weightMain: 800, weightSub: 500 };
     }
     if (fontPreset === 'clean-sans') {
-      return { main: '"Inter", "Segoe UI", sans-serif', sub: '"Inter", "Segoe UI", sans-serif', weightMain: 800 };
+      return { main: '"Inter", "Segoe UI", sans-serif', sub: '"Inter", "Segoe UI", sans-serif', weightMain: 800, weightSub: 500 };
     }
     // Default: Youth Ignite Poster Condensed Display + Crisp Inter Sub-Points
-    return { main: '"Barlow Condensed", "Bahnschrift Condensed", sans-serif', sub: '"Inter", "Segoe UI", sans-serif', weightMain: 900 };
+    return { main: '"Barlow Condensed", "Bahnschrift Condensed", sans-serif', sub: '"Inter", "Segoe UI", sans-serif', weightMain: 900, weightSub: 500 };
+  }
+
+  function resolveAlign(slide, cfg) {
+    const raw = (slide && slide.align) || (cfg && cfg.textAlign) || '';
+    if (raw === 'left' || raw === 'center' || raw === 'right') return raw;
+    const layout = (slide && slide.layout) || 'points';
+    return layout === 'cover' || layout === 'statement' ? 'center' : 'left';
   }
 
   function renderSlideToCanvas(canvas, slide, slideIndex, totalSlides, cfg, customBgImage = null) {
@@ -292,6 +302,7 @@
     const subAlpha = clamp((Number(cfg.subBrightness ?? 82)) / 100, 0.45, 0.96);
     const scaleMul = clamp((Number(cfg.textScale ?? 100)) / 100, 0.65, 1.45);
     const layout = slide.layout || 'points';
+    const align = resolveAlign(slide, cfg);
     const items = Array.isArray(slide.items) ? slide.items : [];
 
     // Safe text margins tailored for 4:3 vs 16:9 LED walls
@@ -300,6 +311,7 @@
     const padBot = 96;
     const contentW = W - padX * 2;
     const availH = H - padTop - padBot;
+    const anchorX = align === 'right' ? W - padX : align === 'center' ? W * 0.5 : padX;
 
     /* --- LAYOUT 1: COVER / MESSAGE TITLE SLIDE --- */
     if (layout === 'cover') {
@@ -313,9 +325,9 @@
       const kicker = (slide.kicker || theme.brandTag).toUpperCase();
       c.fillStyle = rgbaStr(theme.accentPrimary, 0.9);
       c.font = '800 20px "Montserrat", sans-serif';
-      c.textAlign = 'center';
+      c.textAlign = align;
       c.textBaseline = 'middle';
-      c.fillText(kicker, W * 0.5, H * 0.30);
+      c.fillText(kicker, anchorX, H * 0.30);
 
       // Auto-fit blazing bright Main Title
       let titleSize = Math.round(118 * scaleMul);
@@ -335,10 +347,10 @@
       c.shadowColor = 'rgba(0,0,0,0.95)';
       c.shadowBlur = 24;
       c.shadowOffsetY = 5;
-      c.textAlign = 'center';
+      c.textAlign = align;
       c.textBaseline = 'top';
       for (const l of titleLines) {
-        c.fillText(l, W * 0.5, ty);
+        c.fillText(l, anchorX, ty);
         ty += lineH;
       }
       c.shadowBlur = 0;
@@ -346,22 +358,24 @@
 
       // Razor-thin Poster Accent Rule
       const ruleW = 240;
-      const rg = c.createLinearGradient(W * 0.5 - ruleW / 2, 0, W * 0.5 + ruleW / 2, 0);
+      const ruleX = align === 'right' ? W - padX - ruleW : align === 'center' ? W * 0.5 - ruleW / 2 : padX;
+      const rg = c.createLinearGradient(ruleX, 0, ruleX + ruleW, 0);
       rg.addColorStop(0, theme.accentPrimary);
       rg.addColorStop(1, theme.accentSecondary);
       c.fillStyle = rg;
-      drawRoundedRect(c, W * 0.5 - ruleW / 2, ty + 18, ruleW, 4, 2);
+      drawRoundedRect(c, ruleX, ty + 18, ruleW, 4, 2);
       c.fill();
 
       // Distinct Softer-Color Subtitle / Speaker
       if (subText) {
         const subSz = Math.round(34 * scaleMul);
-        c.font = `600 ${subSz}px ${fonts.sub}`;
+        c.font = `${fonts.weightSub || 600} ${subSz}px ${fonts.sub}`;
         c.fillStyle = rgbaStr(subColor, subAlpha);
+        c.textAlign = align;
         const sLines = wrapLines(c, subText, contentW * 0.86);
         let sy = ty + 48;
         for (const sl of sLines) {
-          c.fillText(sl, W * 0.5, sy);
+          c.fillText(sl, anchorX, sy);
           sy += subSz * 1.32;
         }
       }
@@ -377,14 +391,14 @@
       const refStr = verseRefs.map((x) => x.text).join(' · ');
 
       c.save();
-      const quoteX = padX + 44;
-      const quoteW = contentW - 64;
+      const quoteW = align === 'center' ? contentW * 0.90 : contentW - 64;
+      const quoteX = align === 'right' ? W - padX - 44 : align === 'center' ? W * 0.5 : padX + 44;
 
       // Auto-fit crisp blazing bright Scripture text
       let vSize = Math.round(56 * scaleMul);
       let vLines = [];
       while (vSize > 28) {
-        c.font = `700 ${vSize}px ${fonts.sub}`;
+        c.font = `${fonts.weightSub === 400 ? 400 : 700} ${vSize}px ${fonts.sub}`;
         vLines = wrapLines(c, bodyStr, quoteW);
         if (vLines.length * (vSize * 1.38) <= availH - 170) break;
         vSize -= 3;
@@ -394,19 +408,30 @@
       const blockH = vLines.length * lh + (refStr ? 86 : 0);
       const startY = padTop + Math.max(0, (availH - blockH) * 0.46);
 
-      // Glowing Vertical Accent Quote Bar on Left
-      const bgG = c.createLinearGradient(0, startY, 0, startY + vLines.length * lh);
-      bgG.addColorStop(0, theme.accentPrimary);
-      bgG.addColorStop(1, theme.accentSecondary);
-      c.fillStyle = bgG;
-      drawRoundedRect(c, padX, startY + 6, 7, Math.max(80, vLines.length * lh - 12), 4);
-      c.fill();
+      if (align === 'center') {
+        const barW = 220;
+        const bgG = c.createLinearGradient(W * 0.5 - barW / 2, 0, W * 0.5 + barW / 2, 0);
+        bgG.addColorStop(0, theme.accentPrimary);
+        bgG.addColorStop(1, theme.accentSecondary);
+        c.fillStyle = bgG;
+        drawRoundedRect(c, W * 0.5 - barW / 2, startY - 26, barW, 5, 3);
+        c.fill();
+      } else {
+        // Glowing Vertical Accent Quote Bar on Left or Right
+        const barX = align === 'right' ? W - padX - 7 : padX;
+        const bgG = c.createLinearGradient(0, startY, 0, startY + vLines.length * lh);
+        bgG.addColorStop(0, theme.accentPrimary);
+        bgG.addColorStop(1, theme.accentSecondary);
+        c.fillStyle = bgG;
+        drawRoundedRect(c, barX, startY + 6, 7, Math.max(80, vLines.length * lh - 12), 4);
+        c.fill();
+      }
 
       // Blazing Bright Verse Body (High Contrast!)
       c.fillStyle = mainColor;
       c.shadowColor = 'rgba(0,0,0,0.94)';
       c.shadowBlur = 18;
-      c.textAlign = 'left';
+      c.textAlign = align;
       c.textBaseline = 'top';
       let y = startY;
       for (const l of vLines) {
@@ -420,7 +445,8 @@
         const refY = y + 30;
         c.font = `800 ${Math.round(28 * scaleMul)}px "Montserrat", sans-serif`;
         c.fillStyle = verseColor;
-        c.fillText('—  ' + refStr.toUpperCase(), quoteX, refY);
+        c.textAlign = align;
+        c.fillText(align === 'right' ? refStr.toUpperCase() + '  —' : '—  ' + refStr.toUpperCase(), quoteX, refY);
       }
 
       c.restore();
@@ -451,31 +477,32 @@
       if (slide.kicker) {
         c.fillStyle = theme.accentPrimary;
         c.font = '800 18px "Montserrat", sans-serif';
-        c.textAlign = 'center';
+        c.textAlign = align;
         c.textBaseline = 'bottom';
-        c.fillText(slide.kicker.toUpperCase(), W * 0.5, y - 24);
+        c.fillText(slide.kicker.toUpperCase(), anchorX, y - 24);
       }
 
       c.font = `${fonts.weightMain} ${stSize}px ${fonts.main}`;
       c.fillStyle = mainColor;
       c.shadowColor = 'rgba(0,0,0,0.95)';
       c.shadowBlur = 24;
-      c.textAlign = 'center';
+      c.textAlign = align;
       c.textBaseline = 'top';
       for (const l of stLines) {
-        c.fillText(l, W * 0.5, y);
+        c.fillText(l, anchorX, y);
         y += lh;
       }
       c.shadowBlur = 0;
 
       if (subText) {
         const subSz = Math.round(32 * scaleMul);
-        c.font = `600 ${subSz}px ${fonts.sub}`;
+        c.font = `${fonts.weightSub || 600} ${subSz}px ${fonts.sub}`;
         c.fillStyle = rgbaStr(subColor, subAlpha);
+        c.textAlign = align;
         const sLines = wrapLines(c, subText, contentW * 0.85);
         let sy = y + 32;
         for (const sl of sLines) {
-          c.fillText(sl, W * 0.5, sy);
+          c.fillText(sl, anchorX, sy);
           sy += subSz * 1.34;
         }
       }
@@ -521,8 +548,8 @@
           totalBlockH += h;
         } else {
           // Sub-Point (indented with clean distinct marker)
-          c.font = `500 ${subSz}px ${fonts.sub}`;
-          const lines = wrapLines(c, it.text, contentW - 64);
+          c.font = `${fonts.weightSub || 500} ${subSz}px ${fonts.sub}`;
+          const lines = wrapLines(c, it.text, align === 'center' ? contentW - 40 : contentW - 64);
           const lh = subSz * 1.34;
           const gapBefore = prev && prev.role === 'main' ? Math.round(18 * fitFactor) : Math.round(14 * fitFactor);
           const h = gapBefore + lines.length * lh;
@@ -542,9 +569,9 @@
     if (slide.kicker) {
       c.fillStyle = theme.accentPrimary;
       c.font = '800 18px "Montserrat", sans-serif';
-      c.textAlign = 'left';
+      c.textAlign = align;
       c.textBaseline = 'top';
-      c.fillText(slide.kicker.toUpperCase(), padX, curY);
+      c.fillText(slide.kicker.toUpperCase(), anchorX, curY);
       curY += 40;
     }
 
@@ -553,11 +580,18 @@
       curY += blk.gapBefore;
 
       if (blk.role === 'main') {
-        // Vertical glowing orange accent notch beside Main Point
         const accentBarH = Math.max(blk.size * 0.78, blk.lines.length * blk.lh - 10);
-        c.fillStyle = theme.accentPrimary;
-        drawRoundedRect(c, padX, curY + 6, 7, accentBarH, 4);
-        c.fill();
+        if (align === 'left') {
+          c.fillStyle = theme.accentPrimary;
+          drawRoundedRect(c, padX, curY + 6, 7, accentBarH, 4);
+          c.fill();
+        } else if (align === 'right') {
+          c.fillStyle = theme.accentPrimary;
+          drawRoundedRect(c, W - padX - 7, curY + 6, 7, accentBarH, 4);
+          c.fill();
+        }
+
+        const mainX = align === 'right' ? W - padX - 26 : align === 'center' ? W * 0.5 : padX + 26;
 
         // ULTRA-BRIGHT HIGH-CONTRAST MAIN POINT!
         c.font = `${fonts.weightMain} ${blk.size}px ${fonts.main}`;
@@ -565,10 +599,10 @@
         c.shadowColor = 'rgba(0, 0, 0, 0.96)';
         c.shadowBlur = 20;
         c.shadowOffsetY = 4;
-        c.textAlign = 'left';
+        c.textAlign = align;
         c.textBaseline = 'top';
         for (const l of blk.lines) {
-          c.fillText(l, padX + 26, curY);
+          c.fillText(l, mainX, curY);
           curY += blk.lh;
         }
         c.shadowBlur = 0;
@@ -576,38 +610,63 @@
 
         // Subtle razor-thin gradient underline under Main Point
         const uW = Math.min(240, contentW * 0.25);
-        const ug = c.createLinearGradient(padX + 26, 0, padX + 26 + uW, 0);
-        ug.addColorStop(0, rgbaStr(theme.accentPrimary, 0.85));
-        ug.addColorStop(1, rgbaStr(theme.accentSecondary, 0.0));
-        c.fillStyle = ug;
-        c.fillRect(padX + 26, curY + 4, uW, 3);
+        if (align === 'right') {
+          const ux = W - padX - 26 - uW;
+          const ug = c.createLinearGradient(ux, 0, ux + uW, 0);
+          ug.addColorStop(0, rgbaStr(theme.accentSecondary, 0.0));
+          ug.addColorStop(1, rgbaStr(theme.accentPrimary, 0.85));
+          c.fillStyle = ug;
+          c.fillRect(ux, curY + 4, uW, 3);
+        } else if (align === 'center') {
+          const ux = W * 0.5 - uW / 2;
+          const ug = c.createLinearGradient(ux, 0, ux + uW, 0);
+          ug.addColorStop(0, rgbaStr(theme.accentPrimary, 0.0));
+          ug.addColorStop(0.5, rgbaStr(theme.accentPrimary, 0.9));
+          ug.addColorStop(1, rgbaStr(theme.accentSecondary, 0.0));
+          c.fillStyle = ug;
+          c.fillRect(ux, curY + 4, uW, 3);
+        } else {
+          const ug = c.createLinearGradient(padX + 26, 0, padX + 26 + uW, 0);
+          ug.addColorStop(0, rgbaStr(theme.accentPrimary, 0.85));
+          ug.addColorStop(1, rgbaStr(theme.accentSecondary, 0.0));
+          c.fillStyle = ug;
+          c.fillRect(padX + 26, curY + 4, uW, 3);
+        }
         curY += Math.round(18 * fitFactor);
       } else if (blk.role === 'verse') {
+        const vX = align === 'right' ? W - padX - 26 : align === 'center' ? W * 0.5 : padX + 26;
         c.font = `800 ${blk.size}px "Montserrat", sans-serif`;
         c.fillStyle = verseColor;
-        c.textAlign = 'left';
+        c.textAlign = align;
         c.textBaseline = 'top';
         for (const l of blk.lines) {
-          c.fillText('✦  ' + l, padX + 26, curY);
+          c.fillText(align === 'right' ? l + '  ✦' : '✦  ' + l, vX, curY);
           curY += blk.lh;
         }
         curY += 8;
       } else {
         // SUB-POINT: Distinct Color, Softer Brightness than Main Point!
-        // Crisp glowing chevron dot aligned with first line
-        c.fillStyle = rgbaStr(theme.accentSecondary, subAlpha * 0.92);
-        c.beginPath();
-        c.arc(padX + 40, curY + blk.size * 0.56, Math.max(4, blk.size * 0.14), 0, Math.PI * 2);
-        c.fill();
+        if (align === 'left') {
+          c.fillStyle = rgbaStr(theme.accentSecondary, subAlpha * 0.92);
+          c.beginPath();
+          c.arc(padX + 40, curY + blk.size * 0.56, Math.max(4, blk.size * 0.14), 0, Math.PI * 2);
+          c.fill();
+        } else if (align === 'right') {
+          c.fillStyle = rgbaStr(theme.accentSecondary, subAlpha * 0.92);
+          c.beginPath();
+          c.arc(W - padX - 40, curY + blk.size * 0.56, Math.max(4, blk.size * 0.14), 0, Math.PI * 2);
+          c.fill();
+        }
 
-        c.font = `500 ${blk.size}px ${fonts.sub}`;
+        const subX = align === 'right' ? W - padX - 64 : align === 'center' ? W * 0.5 : padX + 64;
+        c.font = `${fonts.weightSub || 500} ${blk.size}px ${fonts.sub}`;
         c.fillStyle = rgbaStr(subColor, subAlpha);
         c.shadowColor = 'rgba(0, 0, 0, 0.85)';
         c.shadowBlur = 10;
-        c.textAlign = 'left';
+        c.textAlign = align;
         c.textBaseline = 'top';
         for (const l of blk.lines) {
-          c.fillText(l, padX + 64, curY);
+          c.fillText(l, subX, curY);
           curY += blk.lh;
         }
         c.shadowBlur = 0;
@@ -754,8 +813,8 @@
     const verseHex = hexClean6(cfg.verseColor || theme.defaultVerse, 'FF9E57');
     const accentHex = hexClean6(theme.accentPrimary, 'FF6B1A');
     const fontScale = clamp((Number(cfg.textScale ?? 100)) / 100, 0.65, 1.45);
-    const mainFont = cfg.fontPreset === 'montserrat' ? 'Montserrat' : cfg.fontPreset === 'clean-sans' ? 'Segoe UI' : 'Bahnschrift Condensed';
-    const subFont = 'Segoe UI';
+    const mainFont = cfg.fontPreset === 'days' ? 'Days' : cfg.fontPreset === 'montserrat' ? 'Montserrat' : cfg.fontPreset === 'clean-sans' ? 'Segoe UI' : 'Bahnschrift Condensed';
+    const subFont = cfg.fontPreset === 'days' ? 'Days' : 'Segoe UI';
 
     const files = [];
     const slideOverrides = [];
@@ -770,8 +829,10 @@
       const rId = `rId${sNum + 1}`;
       const sl = slides[i];
       const items = Array.isArray(sl.items) ? sl.items : [];
-      const isCenter = sl.layout === 'cover' || sl.layout === 'statement';
-      const align = isCenter ? 'ctr' : 'l';
+      const effAlign = resolveAlign(sl, cfg);
+      const isCenter = effAlign === 'center';
+      const isRight = effAlign === 'right';
+      const align = isCenter ? 'ctr' : isRight ? 'r' : 'l';
 
       slideOverrides.push(
         `<Override PartName="/ppt/slides/slide${sNum}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>`
@@ -806,10 +867,11 @@
           );
         } else {
           const sz = Math.round(22 * fontScale * densityShrink) * 100;
-          const bulletPrefix = isCenter ? '' : '▸  ';
-          const marL = isCenter ? '0' : '274320';
+          const bulletText = isCenter ? it.text : isRight ? it.text + '  ◂' : '▸  ' + it.text;
+          const marL = isCenter || isRight ? '0' : '274320';
+          const marR = isRight ? '274320' : '0';
           pXml.push(
-            `<a:p><a:pPr algn="${align}" marL="${marL}" spcBef="350" spcAft="350"/><a:r><a:rPr lang="en-US" sz="${sz}" b="0"><a:solidFill><a:srgbClr val="${subHex}"/></a:solidFill><a:latin typeface="${escXml(subFont)}"/></a:rPr><a:t>${escXml(bulletPrefix + it.text)}</a:t></a:r></a:p>`
+            `<a:p><a:pPr algn="${align}" marL="${marL}" marR="${marR}" spcBef="350" spcAft="350"/><a:r><a:rPr lang="en-US" sz="${sz}" b="0"><a:solidFill><a:srgbClr val="${subHex}"/></a:solidFill><a:latin typeface="${escXml(subFont)}"/></a:rPr><a:t>${escXml(bulletText)}</a:t></a:r></a:p>`
           );
         }
       }

@@ -156,9 +156,21 @@
             <label for="sel-font">Typography</label>
             <select id="sel-font">
               <option value="poster">UNSTOPPABLE Condensed</option>
+              <option value="days">Days (Bold Geometric)</option>
               <option value="montserrat">Montserrat Bold</option>
               <option value="clean-sans">Clean Modern Sans</option>
             </select>
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="slider-head">
+            <label>Text Alignment (All Slides)</label>
+          </div>
+          <div class="ratio-toggle" role="group" aria-label="Global slide text alignment">
+            <button type="button" class="seg-btn is-active" data-align-global="left" title="Align all slides left">⬅ Left</button>
+            <button type="button" class="seg-btn" data-align-global="center" title="Center all slides">⬌ Center</button>
+            <button type="button" class="seg-btn" data-align-global="right" title="Align all slides right">➡ Right</button>
           </div>
         </div>
       </section>
@@ -188,6 +200,12 @@
             <button type="button" class="seg-btn" data-layout="cover">Cover</button>
             <button type="button" class="seg-btn" data-layout="scripture">Scripture</button>
             <button type="button" class="seg-btn" data-layout="statement">Big Quote</button>
+          </div>
+
+          <div class="layout-group" role="group" aria-label="Current slide text alignment">
+            <button type="button" class="seg-btn" data-slide-align="left" title="Justify current slide left">⬅ Left</button>
+            <button type="button" class="seg-btn" data-slide-align="center" title="Center current slide">⬌ Center</button>
+            <button type="button" class="seg-btn" data-slide-align="right" title="Justify current slide right">➡ Right</button>
           </div>
 
           <button type="button" class="mini-btn" id="btn-compare-orig" hidden>👁 View Original</button>

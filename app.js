@@ -18,6 +18,7 @@
     subBrightness: 82,
     textScale: 100,
     fontPreset: 'poster',
+    textAlign: 'left',
     showBrandFooter: true,
     showSlideNum: true,
     customBgDataUrl: '',
@@ -96,6 +97,7 @@
         const cleanSlides = state.slides.map((s) => ({
           id: s.id,
           layout: s.layout,
+          align: s.align || '',
           kicker: s.kicker || '',
           items: s.items || [],
           notes: s.notes || '',
@@ -215,6 +217,9 @@
     document.querySelectorAll('[data-aspect]').forEach((b) => {
       b.classList.toggle('is-active', b.dataset.aspect === c.aspect);
     });
+    document.querySelectorAll('[data-align-global]').forEach((b) => {
+      b.classList.toggle('is-active', b.dataset.alignGlobal === (c.textAlign || 'left'));
+    });
     els.previewFrame.classList.toggle('is-16x9', c.aspect === '16:9');
 
     document.querySelectorAll('[data-main-color]').forEach((b) => {
@@ -325,6 +330,10 @@
 
     document.querySelectorAll('[data-layout]').forEach((b) => {
       b.classList.toggle('is-active', b.dataset.layout === (sl.layout || 'points'));
+    });
+    const activeSlideAlign = sl.align || state.cfg.textAlign || 'left';
+    document.querySelectorAll('[data-slide-align]').forEach((b) => {
+      b.classList.toggle('is-active', b.dataset.slideAlign === activeSlideAlign);
     });
 
     els.linesList.innerHTML = '';
@@ -590,6 +599,24 @@
     state.cfg.fontPreset = els.selFont.value;
     renderPreviewOnly();
     persistState();
+  });
+
+  document.querySelectorAll('[data-align-global]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const nextAlign = b.dataset.alignGlobal;
+      state.cfg.textAlign = nextAlign;
+      state.slides.forEach((sl) => { sl.align = nextAlign; });
+      renderAll();
+      persistState();
+    });
+  });
+
+  document.querySelectorAll('[data-slide-align]').forEach((b) => {
+    b.addEventListener('click', () => {
+      currentSlide().align = b.dataset.slideAlign;
+      renderAll();
+      persistState();
+    });
   });
 
   // Slide navigation, layouts & line addition
