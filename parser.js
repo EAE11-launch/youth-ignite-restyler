@@ -8,14 +8,84 @@
 'use strict';
 
 (function (global) {
-  // Regex for detecting Bible book + chapter:verse references
+  // Regex for detecting Bible book + chapter:verse references (English + Filipino/Tagalog + common translations)
   const BIBLE_REF_RE =
-    /\b(?:(?:1st|2nd|3rd|1|2|3|I{1,3})\s*)?(?:Genesis|Gen|Exodus|Exod?|Leviticus|Lev|Numbers|Num|Deuteronomy|Deut|Joshua|Josh|Judges|Judg|Ruth|Samuel|Sam|Kings|Kgs|Chronicles|Chron|Ezra|Nehemiah|Neh|Esther|Esth|Job|Psalms?|Ps|Proverbs|Prov|Ecclesiastes|Eccl|Song of Solomon|Song of Songs|Isaiah|Isa|Jeremiah|Jer|Lamentations|Lam|Ezekiel|Ezek|Daniel|Dan|Hosea|Joel|Amos|Obadiah|Jonah|Micah|Nahum|Habakkuk|Zephaniah|Haggai|Zechariah|Zech|Malachi|Mal|Matthew|Matt|Mt|Mark|Mk|Luke|Lk|John|Jn|Acts|Romans|Rom|Corinthians|Cor|Galatians|Gal|Ephesians|Eph|Philippians|Phil|Colossians|Col|Thessalonians|Thess|Timothy|Tim|Titus|Philemon|Phlm|Hebrews|Heb|James|Jas|Peter|Pet|Jude|Revelation|Rev)\.?\s+\d{1,3}\s*:\s*\d{1,3}(?:\s*(?:[-–—]|,)\s*\d{1,3})*(?:\s*(?:\([A-Za-z0-9]{2,8}\)|(?:NIV|ESV|NLT|NKJV|KJV|NASB|CSB|AMP|MSG|TLB|RSV|NRSV|ASND|MBB|RTPV05)\b))?/i;
+    /\b(?:(?:1st|2nd|3rd|1|2|3|I{1,3})\s*)?(?:Genesis|Gen|Exodus|Exodo|Exod?|Leviticus|Levitico|Lev|Numbers|Mga\s+Bilang|Bilang|Num|Deuteronomy|Deuteronomio|Deut|Joshua|Josue|Josh|Judges|Mga\s+Hukom|Judg|Ruth|Samuel|Sam|Kings|Mga\s+Hari|Kgs|Chronicles|Mga\s+Cronica|Chron|Ezra|Nehemiah|Nehemias|Neh|Esther|Ester|Esth|Job|Psalms?|Mga\s+Awit|Awit|Ps|Proverbs|Mga\s+Kawikaan|Kawikaan|Prov|Ecclesiastes|Mangangaral|Eccl|Song\s+of\s+Solomon|Song\s+of\s+Songs|Awit\s+ni\s+Solomon|Isaiah|Isaias|Isa|Jeremiah|Jeremias|Jer|Lamentations|Mga\s+Panaghoy|Lam|Ezekiel|Ezek|Daniel|Dan|Hosea|Oseas|Joel|Amos|Obadiah|Abdias|Jonah|Jonas|Micah|Mikas|Nahum|Habakkuk|Habacuc|Zephaniah|Sofonias|Haggai|Hagai|Zechariah|Zacarias|Zech|Malachi|Malakias|Mal|Matthew|Mateo|Matt|Mt|Mark|Marcos|Mk|Luke|Lucas|Lk|John|Juan|Jn|Acts|Mga\s+Gawa|Gawa|Romans|Mga\s+Taga-?Roma|Roma|Rom|Corinthians|Mga\s+Taga-?Corinto|Corinto|Cor|Galatians|Mga\s+Taga-?Galacia|Galacia|Gal|Ephesians|Mga\s+Taga-?Efeso|Efeso|Eph|Philippians|Mga\s+Taga-?Filipos|Filipos|Phil|Colossians|Mga\s+Taga-?Colosas|Colosas|Col|Thessalonians|Mga\s+Taga-?Tesalonica|Tesalonica|Thess|Timothy|Timoteo|Tim|Titus|Tito|Philemon|Filemon|Phlm|Hebrews|Mga\s+Hebreo|Hebreo|Heb|James|Santiago|Jas|Peter|Pedro|Pet|Jude|Judas|Revelation|Pahayag|Rev)\.?\s+\d{1,3}\s*:\s*\d{1,3}(?:\s*(?:[-–—]|,)\s*\d{1,3})*(?:\s*(?:\([A-Za-z0-9\s]{2,14}\)|(?:NIV|ESV|NLT|NKJV|KJV|NASB|CSB|AMP|MSG|TLB|RSV|NRSV|ASND|MBB|RTPV05|ABTAG|BBE|GNT|CEV|ICB)\b))?/i;
+
+  const ORDINAL_WORD_MAP = {
+    first: 1, '1st': 1, one: 1,
+    second: 2, '2nd': 2, two: 2,
+    third: 3, '3rd': 3, three: 3,
+    fourth: 4, '4th': 4, four: 4,
+    fifth: 5, '5th': 5, five: 5,
+    sixth: 6, '6th': 6, six: 6,
+    seventh: 7, '7th': 7, seven: 7,
+    eighth: 8, '8th': 8, eight: 8,
+    ninth: 9, '9th': 9, nine: 9,
+    tenth: 10, '10th': 10, ten: 10,
+  };
+
+  // Decimal sub-numbering like "1.1", "1.2)", "2.1.3" (MUST be checked BEFORE main numbering!)
+  const SUB_DECIMAL_RE = /^\d{1,2}\.\d{1,2}(?:\.\d{1,2})?[\.\):\-–—]?\s+(.+)$/;
+
+  // Explicit sub-point / body / explanation text labels (works with ZERO bold/italic/bullets!)
+  const SUB_LABEL_WITH_BODY_RE =
+    /^(?:sub[\s\-]?point|subpoint|sub[\s\-]?heading|sub[\s\-]?topic|sub|supporting\s+point|supporting\s+detail|supporting\s+idea|body\s+text|body|explanation|elaboration|detail|details|illustration|example|notes?|context|meaning|point\s+detail)(?:\s*#?\s*(?:\d{1,2}|[a-z]|[ivx]{1,4}|first|second|third|fourth|fifth|1st|2nd|3rd))?\s*[:\-–—]\s*(.+)$/i;
+
+  const SUB_LABEL_STANDALONE_RE =
+    /^(?:sub[\s\-]?point|subpoint|sub[\s\-]?heading|sub[\s\-]?topic|supporting\s+point|supporting\s+detail|body\s+text|body|explanation|elaboration|detail|details|illustration|example|notes?)(?:\s*#?\s*(?:\d{1,2}|[a-z]|[ivx]{1,4}|first|second|third|fourth|fifth|1st|2nd|3rd))?\s*[:\-–—]?$/i;
+
+  // Lowercase lettered or parenthesized sub-items: "a. ...", "b) ...", "(a) ...", "(1) ..."
+  const SUB_ALPHA_RE = /^(?:\([a-z0-9]{1,3}\)|[a-z][\.\)])\s+(.+)$/;
+  // Uppercase lettered outline items ("A. ...", "B) ...") treated as sub-points when inside an active numbered main point
+  const UPPER_ALPHA_RE = /^([A-Z])[\.\)]\s+(.+)$/;
+
+  // Explicit Main Point labels including ordinal words ("Main First Point:", "First Main Point:", "Main Point 1:", "Point 2:", "Heading:")
+  const MAIN_META_LABEL_WITH_BODY_RE =
+    /^(?:(?:main\s+)?(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|1st|2nd|3rd|4th|5th|6th|7th)\s+(?:main\s+)?(?:point|part|step|principle|truth|key|lesson|topic)|(?:main\s+point|main\s+heading|main\s+topic|main|heading|header|point|part|step|principle|truth|key|lesson|topic|session|empowerment)(?:\s*#?\s*(?:\d{1,2}|[IVX]{1,4}|one|two|three|four|five|six|seven|eight|nine|ten|first|second|third|fourth|fifth|1st|2nd|3rd))?)\s*[:\-–—]\s*(.+)$/i;
+
+  const MAIN_META_LABEL_STANDALONE_RE =
+    /^(?:(?:main\s+)?(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|1st|2nd|3rd|4th|5th|6th|7th)\s+(?:main\s+)?(?:point|part|step|principle|truth|key|lesson|topic)|(?:main\s+point|main\s+heading|main\s+topic|heading|header|point|part|step|principle|truth|key|lesson|topic|session|empowerment)(?:\s*#?\s*(?:\d{1,2}|[IVX]{1,4}|one|two|three|four|five|six|seven|eight|nine|ten|first|second|third|fourth|fifth|1st|2nd|3rd))?)\s*[:\-–—]?$/i;
+
+  // Standalone scripture / cover / callout label lines (label on line 1, content on line 2)
+  const SCRIPTURE_LABEL_STANDALONE_RE =
+    /^(?:(?:key|theme|main|memory|opening|closing|anchor|foundation)\s+)?(?:bible\s+verse|bible\s+text|bible\s+passage|bible\s+reading|scripture\s+reading|scripture|verse|bible|passage|reading|text)\s*[:\-–—]?$/i;
+  const COVER_TITLE_STANDALONE_RE = /^(?:message\s+title|sermon\s+title|talk\s+title|session\s+title|title|topic)\s*[:\-–—]?$/i;
+  const COVER_SUB_STANDALONE_RE = /^(?:speaker|preacher|teacher|facilitator|host|theme|subtitle)\s*[:\-–—]?$/i;
+  const CALLOUT_STANDALONE_RE =
+    /^(big\s+idea|main\s+idea|key\s+truth|core\s+truth|bottom\s+line|one\s+thing|remember|takeaway|declaration|closing\s+challenge|challenge|prayer|action\s+step|key\s+quote)\s*[:\-–—]?$/i;
 
   const MAIN_PREFIX_RE =
-    /^(?:main\s*point\s*#?\s*\d+|point\s*#?\s*\d+|part\s*#?\s*\d+|step\s*#?\s*\d+|principle\s*#?\s*\d+|truth\s*#?\s*\d+|key\s*#?\s*\d+|lesson\s*#?\s*\d+|session\s*#?\s*\d+|empowerment\s*#?\s*\d+|\d{1,2}[\.\)]\s+|[IVX]{1,4}[\.\)]\s+)/i;
+    /^(?:(?:main\s+)?(?:first|second|third|fourth|fifth|sixth|seventh|1st|2nd|3rd|4th|5th)\s+(?:main\s+)?(?:point|part|step|principle|truth|key|lesson)|main\s*point\s*#?\s*\d*|point\s*#?\s*\d+|part\s*#?\s*\d+|step\s*#?\s*\d+|principle\s*#?\s*\d+|truth\s*#?\s*\d+|key\s*#?\s*\d+|lesson\s*#?\s*\d+|session\s*#?\s*\d+|empowerment\s*#?\s*\d+|#\d{1,2}\s+|\d{1,2}[\.\)](?!\d)\s+|[IVX]{1,4}[\.\)]\s+)/i;
 
   const BULLET_STRIP_RE = /^[\u2022\u2023\u25E6\u2043\u2219\u25AA\u25AB\u25B8\u25BA\u25CF\u25CB\-\*–—·►▸▪•]+\s*/;
+
+  function extractOrdinalOrNumber(labelPart) {
+    const numM = labelPart.match(/\b(\d{1,2})\b/);
+    if (numM) return parseInt(numM[1], 10);
+    const low = labelPart.toLowerCase();
+    for (const [word, val] of Object.entries(ORDINAL_WORD_MAP)) {
+      if (new RegExp(`\\b${word}\\b`, 'i').test(low)) return val;
+    }
+    const romM = labelPart.match(/\b(I{1,3}|IV|VI{0,3}|IX|X)\b/);
+    if (romM) {
+      const rmap = { I: 1, II: 2, III: 3, IV: 4, V: 5, VI: 6, VII: 7, VIII: 8, IX: 9, X: 10 };
+      if (rmap[romM[1]]) return rmap[romM[1]];
+    }
+    return null;
+  }
+
+  function cleanLabeledMainHeading(rawText) {
+    const m = rawText.match(MAIN_META_LABEL_WITH_BODY_RE);
+    if (!m) return null;
+    const body = cleanLine(m[1]);
+    if (!body) return null;
+    const prefixPart = rawText.slice(0, rawText.length - m[1].length);
+    const num = extractOrdinalOrNumber(prefixPart);
+    // Keep clean number prefix ("1. Walk in Faith") if a number/ordinal was given, otherwise just the clean heading text!
+    const text = num && !/^\d{1,2}[\.\)]\s+/.test(body) ? `${num}. ${body}` : body;
+    return { text, num };
+  }
 
   function cleanLine(str) {
     return String(str || '')
@@ -413,6 +483,137 @@
     const buf = await file.arrayBuffer();
     const pdf = await global.pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise;
     const total = pdf.numPages;
+
+    // Detect if this PDF is a portrait Word/Google Docs document (height > width) rather than landscape slides!
+    let isPortraitDoc = false;
+    try {
+      const p1 = await pdf.getPage(1);
+      const vp1 = p1.getViewport({ scale: 1 });
+      if (vp1.height > vp1.width * 1.05) {
+        isPortraitDoc = true;
+      }
+    } catch {
+      isPortraitDoc = false;
+    }
+
+    if (isPortraitDoc) {
+      report('Detected portrait document PDF — sorting into multi-slide camp deck...');
+      const docBlocks = [];
+      for (let pageNum = 1; pageNum <= total; pageNum++) {
+        report(`Extracting document PDF page ${pageNum} of ${total}...`);
+        const page = await pdf.getPage(pageNum);
+        const tc = await page.getTextContent();
+
+        const lineGroups = [];
+        for (const item of tc.items) {
+          const str = String(item.str || '');
+          if (!str.trim()) continue;
+          const tr = item.transform || [1, 0, 0, 1, 0, 0];
+          const x = tr[4] || 0;
+          const y = tr[5] || 0;
+          const fontSize = Math.max(8, Math.hypot(tr[0], tr[1]) || item.height || 12);
+          const fontName = String(item.fontName || '').toLowerCase();
+          const isBold = fontName.includes('bold') || fontName.includes('black') || fontName.includes('heavy');
+          const isItalic = fontName.includes('italic') || fontName.includes('oblique');
+
+          let target = null;
+          for (const lg of lineGroups) {
+            if (Math.abs(lg.y - y) <= Math.max(fontSize, lg.size) * 0.48) {
+              target = lg;
+              break;
+            }
+          }
+          if (!target) {
+            target = { y, x, size: fontSize, bold: isBold, italic: isItalic, parts: [] };
+            lineGroups.push(target);
+          }
+          target.parts.push({ x, str });
+          target.x = Math.min(target.x, x);
+          target.size = Math.max(target.size, fontSize);
+          if (isBold) target.bold = true;
+          if (isItalic) target.italic = true;
+        }
+
+        lineGroups.sort((a, b) => b.y - a.y);
+        const minX = lineGroups.length ? Math.min(...lineGroups.map((l) => l.x)) : 0;
+
+        let prevY = null;
+        let prevSize = 12;
+        for (let idx = 0; idx < lineGroups.length; idx++) {
+          const lg = lineGroups[idx];
+          lg.parts.sort((a, b) => a.x - b.x);
+          const lineText = cleanLine(lg.parts.map((p) => p.str).join(' '));
+          if (!lineText || isSlideNumberNoise(lineText)) continue;
+
+          const yGap = prevY !== null ? prevY - lg.y : 0;
+          const isGap = prevY !== null && yGap > Math.max(prevSize, lg.size) * 1.85;
+          if (isGap) {
+            docBlocks.push({ type: 'gap' });
+          }
+
+          const indentPx = Math.max(0, lg.x - minX);
+          const indentTwips = indentPx > lg.size * 1.1 ? Math.round(indentPx * 20) : 0;
+          const prevBlk = docBlocks[docBlocks.length - 1];
+          const startsNewItem =
+            BULLET_STRIP_RE.test(lineText) ||
+            MAIN_PREFIX_RE.test(lineText) ||
+            MAIN_META_LABEL_WITH_BODY_RE.test(lineText) ||
+            MAIN_META_LABEL_STANDALONE_RE.test(lineText) ||
+            SUB_LABEL_WITH_BODY_RE.test(lineText) ||
+            SUB_LABEL_STANDALONE_RE.test(lineText) ||
+            SUB_DECIMAL_RE.test(lineText) ||
+            SUB_ALPHA_RE.test(lineText) ||
+            SCRIPTURE_LABEL_STANDALONE_RE.test(lineText) ||
+            isLikelyBibleRef(lineText);
+
+          // Join tightly wrapped continuation line inside same paragraph
+          if (
+            prevBlk &&
+            prevBlk.type === 'line' &&
+            !isGap &&
+            !startsNewItem &&
+            Math.abs(prevBlk.fontSize - lg.size) < 1.5 &&
+            prevBlk.bold === lg.bold &&
+            yGap > 0 &&
+            yGap < lg.size * 1.55 &&
+            prevBlk.text.length >= 38 &&
+            !/[:]$/.test(prevBlk.text)
+          ) {
+            prevBlk.text = cleanLine(prevBlk.text + ' ' + lineText);
+          } else {
+            const lettersOnly = lineText.replace(/[^a-zA-Z]/g, '');
+            const allCaps = lettersOnly.length >= 4 && lettersOnly === lettersOnly.toUpperCase();
+            docBlocks.push({
+              type: 'line',
+              text: lineText,
+              styleKind: 'normal',
+              fontSize: lg.size,
+              bold: lg.bold,
+              italic: lg.italic,
+              allCaps,
+              centered: false,
+              isList: false,
+              numId: '',
+              listFmt: null,
+              ilvl: 0,
+              indentTwips,
+            });
+          }
+          prevY = lg.y;
+          prevSize = lg.size;
+        }
+        if (pageNum < total) docBlocks.push({ type: 'gap' });
+      }
+
+      if (docBlocks.some((b) => b.type === 'line')) {
+        return {
+          sourceName: file.name,
+          sourceType: 'pdf',
+          slides: sortDocxBlocksIntoCampSlides(docBlocks, file.name),
+        };
+      }
+    }
+
     const slides = [];
 
     for (let pageNum = 1; pageNum <= total; pageNum++) {
@@ -584,33 +785,61 @@
   }
 
   /* ========================================================================
-     4. PASTE OUTLINE / .TXT PARSER (Bonus for Messenger/Viber Preacher Notes)
+     4. PASTE OUTLINE / .TXT PARSER (Powered by Ultra-Smart Document Engine!)
+     Automatically detects Main Points, Sub-Points, Body, Labels, Numbering &
+     Bible Verses even when pasted as plain unformatted text with zero styling
      ======================================================================== */
   function parseTextOutline(rawText, name = 'Pasted_Message_Outline.txt') {
-    const blocks = String(rawText || '')
-      .replace(/\r\n/g, '\n')
-      .split(/\n\s*\n+/)
-      .map((b) => b.trim())
-      .filter(Boolean);
+    const rawLines = String(rawText || '').replace(/\r\n/g, '\n').split('\n');
+    const rawBlocks = [];
+    let lastWasGap = true;
 
-    const slides = blocks.map((blk, i) => {
-      const lines = blk.split('\n').filter((l) => l.trim());
-      const rawItems = lines.map((l, idx) => {
-        const leadingSpaces = (l.match(/^(\s+)/) || ['', ''])[1].length;
-        const hadBullet = BULLET_STRIP_RE.test(l.trim());
-        const isMain = idx === 0 && !hadBullet && leadingSpaces < 2;
-        return {
-          text: l,
-          size: isMain ? 40 : 24,
-          bold: isMain,
-          lvl: leadingSpaces >= 2 || hadBullet ? 1 : 0,
-          phType: isMain ? 'title' : 'body',
-          hadBullet,
-          y: idx * 100,
-        };
+    for (const rawLine of rawLines) {
+      const trimmed = rawLine.trim();
+      if (!trimmed) {
+        if (!lastWasGap && rawBlocks.length > 0) {
+          rawBlocks.push({ type: 'gap' });
+          lastWasGap = true;
+        }
+        continue;
+      }
+      lastWasGap = false;
+
+      if (DOCX_DIVIDER_RE.test(trimmed)) {
+        rawBlocks.push({ type: 'break' });
+        continue;
+      }
+
+      const leadingMatch = rawLine.match(/^([ \t]+)/);
+      let indentSpaces = 0;
+      if (leadingMatch) {
+        for (const ch of leadingMatch[1]) indentSpaces += ch === '\t' ? 4 : 1;
+      }
+      const indentTwips = indentSpaces >= 2 ? indentSpaces * 180 : 0;
+      const lettersOnly = trimmed.replace(/[^a-zA-Z]/g, '');
+      const allCaps = lettersOnly.length >= 4 && lettersOnly === lettersOnly.toUpperCase();
+
+      rawBlocks.push({
+        type: 'line',
+        text: trimmed,
+        styleKind: 'normal',
+        fontSize: 11,
+        bold: false,
+        italic: false,
+        allCaps,
+        centered: false,
+        isList: false,
+        numId: '',
+        listFmt: null,
+        ilvl: indentSpaces >= 2 ? 1 : 0,
+        indentTwips,
       });
-      return classifySlideItems(rawItems, i, blocks.length);
-    });
+    }
+
+    const hasLines = rawBlocks.some((b) => b.type === 'line');
+    const slides = hasLines
+      ? sortDocxBlocksIntoCampSlides(rawBlocks, name, { skipAutoCover: true })
+      : createSamplePreacherDeck().slides;
 
     return {
       sourceName: name,
@@ -944,30 +1173,44 @@
   }
 
   function splitInlineScripture(text) {
-    const t = cleanLine(text);
+    let t = cleanLine(text);
+    // Strip optional leading Bible label prefix (e.g. "Bible Verse: John 3:16 - For God so loved...")
+    let label = '';
+    const lblM = t.match(
+      /^((?:(?:key|theme|main|memory|opening|closing|anchor|foundation)\s+)?(?:bible\s+verse|bible\s+text|bible\s+passage|bible\s+reading|scripture\s+reading|scripture|verse|bible|passage|reading|text|read))\s*[:\-–—]\s*(.+)$/i
+    );
+    if (lblM) {
+      label = cleanLine(lblM[1]);
+      t = cleanLine(lblM[2]);
+    }
+
     const m = t.match(BIBLE_REF_RE);
     if (!m) return null;
-    const refRaw = cleanLine(m[0]);
+    let refRaw = cleanLine(m[0]);
+    if (refRaw.startsWith('(') && refRaw.endsWith(')')) {
+      refRaw = refRaw.slice(1, -1).trim();
+    }
     const idx = m.index || 0;
     const before = cleanLine(t.slice(0, idx)).replace(/^[\s\-–—:|(]+|[\s\-–—:|(]+$/g, '');
     const after = cleanLine(t.slice(idx + m[0].length)).replace(/^[\s\-–—:|)]+|[\s\-–—:|)]+$/g, '');
 
-    // Pure standalone reference
+    // Pure standalone reference (with or without leading "Bible Verse:" label)
     if (!before && !after) {
-      return { standalone: true, verseRef: refRaw, verseText: '' };
+      return { standalone: true, verseRef: refRaw, verseText: '', label };
     }
-    // Reference at start followed by verse text: "Matthew 28:19-20 — Therefore go..."
-    if (!before && after.length >= 24) {
-      return { standalone: false, verseRef: refRaw, verseText: after };
+    // Reference at start followed by verse text: "(Bible Verse:) Matthew 28:19-20 — Therefore go..."
+    if (!before && after.length >= 18) {
+      return { standalone: false, verseRef: refRaw, verseText: after, label };
     }
     // Verse text followed by reference at end: "For God so loved... — John 3:16 (NIV)"
-    if (before.length >= 24 && after.length <= 16) {
-      const fullRef = after && /^\(?[A-Za-z0-9]{2,8}\)?$/.test(after) ? `${refRaw} ${after}` : refRaw;
-      return { standalone: false, verseRef: cleanLine(fullRef), verseText: before };
+    if (before.length >= 18 && after.length <= 18) {
+      const cleanAfter = after.replace(/^\(|\)$/g, '').trim();
+      const fullRef = cleanAfter && /^[A-Za-z0-9]{2,8}$/.test(cleanAfter) ? `${refRaw} (${cleanAfter})` : refRaw;
+      return { standalone: false, verseRef: cleanLine(fullRef), verseText: before, label };
     }
-    // Short prefix like "Key Scripture: Matthew 28:19-20"
-    if (before.length <= 28 && !after && /^(?:key\s+)?(?:scripture|verse|text|bible|reading|passage|theme\s+verse)\b/i.test(before)) {
-      return { standalone: true, verseRef: refRaw, verseText: '', label: before };
+    // Short prefix like "Key Scripture Matthew 28:19-20" (no colon)
+    if (before.length <= 32 && !after && /^(?:(?:key|theme|main|memory)\s+)?(?:bible\s+verse|scripture|verse|text|bible|reading|passage|read)\b/i.test(before)) {
+      return { standalone: true, verseRef: refRaw, verseText: '', label: label || before };
     }
     return null;
   }
@@ -1706,7 +1949,8 @@
     return out;
   }
 
-  function sortDocxBlocksIntoCampSlides(rawBlocks, fileName) {
+  function sortDocxBlocksIntoCampSlides(rawBlocks, fileName, opts = {}) {
+    const skipAutoCover = Boolean(opts && opts.skipAutoCover);
     // 1. Compute document body font size (median of regular lines)
     const sizeSamples = rawBlocks
       .filter((b) => b.type === 'line' && b.text && !DOCX_DIVIDER_RE.test(b.text))
@@ -1765,7 +2009,7 @@
       };
     }
 
-    // Check if document has explicit visual/structural hierarchy (headings, bold headers, lists, Slide N markers)
+    // Check if document has explicit visual/structural hierarchy (headings, bold headers, lists, numbering, labels, Slide N markers)
     let hasExplicitStructure = false;
     for (const blk of rawBlocks) {
       if (blk.type !== 'line' || !blk.text) continue;
@@ -1779,7 +2023,17 @@
         BULLET_STRIP_RE.test(t) ||
         SLIDE_MARKER_RE.test(t) ||
         MAIN_PREFIX_RE.test(t) ||
+        MAIN_META_LABEL_WITH_BODY_RE.test(t) ||
+        MAIN_META_LABEL_STANDALONE_RE.test(t) ||
+        SUB_LABEL_WITH_BODY_RE.test(t) ||
+        SUB_LABEL_STANDALONE_RE.test(t) ||
+        SUB_DECIMAL_RE.test(t) ||
+        SUB_ALPHA_RE.test(t) ||
+        SCRIPTURE_LABEL_STANDALONE_RE.test(t) ||
+        COVER_TITLE_LABEL_RE.test(t) ||
+        COVER_TITLE_STANDALONE_RE.test(t) ||
         CALLOUT_LABEL_RE.test(t) ||
+        CALLOUT_STANDALONE_RE.test(t) ||
         (blk.bold && t.length <= 105) ||
         (blk.fontSize || bodySize) >= bodySize * 1.18
       ) {
@@ -1788,14 +2042,35 @@
       }
     }
 
-    for (const blk of rawBlocks) {
+    // Track standalone label lines (e.g. "Main Point 1:" on line 1 -> promotes line 2!),
+    // active numbered main-point context, and gap boundaries for plain-text short-heading lookahead
+    let pendingLabel = null; // { kind: 'heading'|'bullet'|'scripture'|'title'|'subtitle'|'callout', numHint?, kicker? }
+    let insideNumberedMain = false;
+    let afterGap = true;
+
+    // Helper: peek at the next non-empty line block before a break/gap to see if current short unformatted line is a topic heading
+    function peekNextLineInSameChunk(fromIndex) {
+      for (let k = fromIndex + 1; k < rawBlocks.length; k++) {
+        const nb = rawBlocks[k];
+        if (nb.type === 'break' || nb.type === 'gap') return null;
+        if (nb.type === 'line' && cleanLine(nb.text)) return nb;
+      }
+      return null;
+    }
+
+    for (let bi = 0; bi < rawBlocks.length; bi++) {
+      const blk = rawBlocks[bi];
       if (blk.type === 'break') {
         tokens.push({ kind: 'break' });
         justSawTitle = false;
+        pendingLabel = null;
+        insideNumberedMain = false;
+        afterGap = true;
         continue;
       }
       if (blk.type === 'gap') {
-        // For completely unformatted plain-text .docx files, blank Enter gaps cleanly separate slides!
+        afterGap = true;
+        // For completely unformatted plain-text documents with zero structure/numbering/labels, blank gaps separate slides
         if (!hasExplicitStructure) {
           tokens.push({ kind: 'break' });
           justSawTitle = false;
@@ -1805,6 +2080,8 @@
 
       const rawText = cleanLine(blk.text);
       if (!rawText) continue;
+      const wasAfterGap = afterGap;
+      afterGap = false;
 
       // Explicit "Slide 1", "SLIDE 2: Scripture", "[Slide 3]" markers act as authoritative slide breaks!
       const slideM = rawText.match(SLIDE_MARKER_RE);
@@ -1812,6 +2089,8 @@
         const hint = cleanLine(slideM[1] || '');
         tokens.push({ kind: 'break', hint });
         justSawTitle = false;
+        pendingLabel = null;
+        insideNumberedMain = false;
         continue;
       }
 
@@ -1819,12 +2098,110 @@
       if (DOCX_DIVIDER_RE.test(rawText)) {
         tokens.push({ kind: 'break' });
         justSawTitle = false;
+        pendingLabel = null;
+        insideNumberedMain = false;
         continue;
       }
 
       const hadManualBullet = BULLET_STRIP_RE.test(rawText);
       let text = stripBullet(rawText);
       if (!text) continue;
+
+      // 0) Consume pending standalone label from immediately preceding line (e.g. "Main Point 1:\nWalk in Faith")
+      if (pendingLabel) {
+        const pl = pendingLabel;
+        pendingLabel = null;
+        if (pl.kind === 'title') {
+          tokens.push({ kind: 'title', text, raw: blk });
+          seenFirstLine = true;
+          justSawTitle = true;
+          continue;
+        }
+        if (pl.kind === 'subtitle') {
+          tokens.push({ kind: 'subtitle', text, raw: blk });
+          seenFirstLine = true;
+          continue;
+        }
+        if (pl.kind === 'callout') {
+          tokens.push({ kind: 'callout', kicker: pl.kicker || 'KEY TRUTH', text, raw: blk });
+          seenFirstLine = true;
+          justSawTitle = false;
+          continue;
+        }
+        if (pl.kind === 'heading') {
+          const cleanH = pl.numHint && !/^\d{1,2}[\.\)]\s+/.test(text) ? `${pl.numHint}. ${text}` : text;
+          tokens.push({ kind: 'heading', level: 2, text: cleanH, raw: blk });
+          seenFirstLine = true;
+          justSawTitle = false;
+          insideNumberedMain = true;
+          continue;
+        }
+        if (pl.kind === 'bullet') {
+          tokens.push({ kind: 'bullet', text, raw: blk });
+          seenFirstLine = true;
+          justSawTitle = false;
+          continue;
+        }
+        if (pl.kind === 'scripture') {
+          const scNext = splitInlineScripture(text);
+          if (scNext && !scNext.standalone && scNext.verseText.length >= 16) {
+            tokens.push({
+              kind: 'scripture',
+              verseText: scNext.verseText,
+              verseRef: scNext.verseRef,
+              kicker: (pl.kicker || scNext.label || 'KEY SCRIPTURE').toUpperCase(),
+            });
+            seenFirstLine = true;
+            justSawTitle = false;
+            continue;
+          }
+          if ((scNext && scNext.standalone) || isLikelyBibleRef(text)) {
+            tokens.push({
+              kind: 'verse_ref',
+              text: scNext && scNext.verseRef ? scNext.verseRef : text,
+              label: pl.kicker || 'KEY SCRIPTURE',
+            });
+            seenFirstLine = true;
+            justSawTitle = false;
+            continue;
+          }
+          // Even if the next line is verse text without ref on that line, emit as quote so a trailing ref on the next line pairs cleanly!
+          tokens.push({ kind: 'quote', text, raw: blk });
+          seenFirstLine = true;
+          justSawTitle = false;
+          continue;
+        }
+      }
+
+      // Check standalone label-only lines (nothing after the colon/label — classifies the very next line!)
+      if (!hadManualBullet) {
+        if (COVER_TITLE_STANDALONE_RE.test(text) && !seenFirstLine) {
+          pendingLabel = { kind: 'title' };
+          continue;
+        }
+        if (COVER_SUB_STANDALONE_RE.test(text) && (!seenFirstLine || justSawTitle)) {
+          pendingLabel = { kind: 'subtitle' };
+          continue;
+        }
+        if (SCRIPTURE_LABEL_STANDALONE_RE.test(text)) {
+          const cleanK = text.replace(/[:\-–—]+$/, '').trim().toUpperCase();
+          pendingLabel = { kind: 'scripture', kicker: cleanK || 'KEY SCRIPTURE' };
+          continue;
+        }
+        const callStandM = text.match(CALLOUT_STANDALONE_RE);
+        if (callStandM) {
+          pendingLabel = { kind: 'callout', kicker: callStandM[1].toUpperCase() };
+          continue;
+        }
+        if (SUB_LABEL_STANDALONE_RE.test(text)) {
+          pendingLabel = { kind: 'bullet' };
+          continue;
+        }
+        if (MAIN_META_LABEL_STANDALONE_RE.test(text)) {
+          pendingLabel = { kind: 'heading', numHint: extractOrdinalOrNumber(text) };
+          continue;
+        }
+      }
 
       const isBulletFmt = blk.isList && (blk.listFmt === 'bullet' || blk.ilvl >= 1);
       const isTopNumberedList =
@@ -1859,13 +2236,14 @@
         }
       }
 
-      // Check inline, standalone, or mid-paragraph Bible scripture
+      // Check inline, standalone, or mid-paragraph Bible scripture (including "Bible Verse: John 3:16 - For God so loved...")
       const sc = splitInlineScripture(text);
-      if (sc && !sc.standalone && sc.verseText.length >= 24) {
+      if (sc && !sc.standalone && sc.verseText.length >= 18) {
         tokens.push({
           kind: 'scripture',
           verseText: sc.verseText,
           verseRef: sc.verseRef,
+          kicker: sc.label ? sc.label.toUpperCase() : 'KEY SCRIPTURE',
         });
         seenFirstLine = true;
         justSawTitle = false;
@@ -1911,9 +2289,70 @@
         continue;
       }
 
-      // Opening Title detection
+      // Explicit Sub-Point / Body / Supporting Detail / Explanation labels (works even with ZERO bold/italic/bullets!)
+      const subLblM = text.match(SUB_LABEL_WITH_BODY_RE);
+      if (subLblM) {
+        tokens.push({ kind: 'bullet', text: cleanLine(subLblM[1]), raw: blk });
+        seenFirstLine = true;
+        justSawTitle = false;
+        continue;
+      }
+
+      // Explicit Decimal Sub-Numbering ("1.1 ...", "1.2 ...", "2.1 ...") -> ALWAYS Sub-Point!
+      const subDecM = text.match(SUB_DECIMAL_RE);
+      if (subDecM) {
+        tokens.push({ kind: 'bullet', text: cleanLine(subDecM[1]), raw: blk });
+        seenFirstLine = true;
+        justSawTitle = false;
+        continue;
+      }
+
+      // Explicit Lowercase / Parenthesized Sub-Lettering ("a. ...", "b) ...", "(a) ...", "(1) ...") -> Sub-Point!
+      const subAlphaM = text.match(SUB_ALPHA_RE);
+      if (subAlphaM) {
+        tokens.push({ kind: 'bullet', text: cleanLine(subAlphaM[1]), raw: blk });
+        seenFirstLine = true;
+        justSawTitle = false;
+        continue;
+      }
+
+      // Uppercase outline sub-points ("A. ...", "B. ...") when already inside a numbered Main Point ("1.", "I.", "Main Point")
+      if (insideNumberedMain && !isLarger && !blk.bold) {
+        const upAlphaM = text.match(UPPER_ALPHA_RE);
+        if (upAlphaM) {
+          tokens.push({ kind: 'bullet', text: cleanLine(upAlphaM[2]), raw: blk });
+          seenFirstLine = true;
+          justSawTitle = false;
+          continue;
+        }
+      }
+
+      // Explicit Labeled Main Point ("Main Point 1: ...", "Main First Point: ...", "First Point: ...", "Heading: ...")
+      const labeledMain = cleanLabeledMainHeading(text);
+      if (labeledMain && !hadManualBullet && !isBulletFmt && labeledMain.text.length <= 150) {
+        tokens.push({ kind: 'heading', level: 2, text: labeledMain.text, raw: blk });
+        seenFirstLine = true;
+        justSawTitle = false;
+        insideNumberedMain = true;
+        continue;
+      }
+
+      // Opening Title detection (do NOT swallow a numbered Main Point "1. ..." OR an unformatted heading followed directly by a body paragraph!)
+      const nextChunkLine = !seenFirstLine ? peekNextLineInSameChunk(bi) : null;
+      const directlyFollowedByBodyProse =
+        nextChunkLine &&
+        !blk.bold &&
+        !isLarger &&
+        !blk.centered &&
+        blk.styleKind === 'normal' &&
+        cleanLine(nextChunkLine.text).length >= 90 &&
+        !COVER_SUB_LABEL_RE.test(cleanLine(nextChunkLine.text));
+
       if (
         !seenFirstLine &&
+        !directlyFollowedByBodyProse &&
+        !MAIN_PREFIX_RE.test(text) &&
+        !DOCX_SECTION_LABEL_RE.test(text) &&
         (blk.styleKind === 'title' ||
           blk.styleKind === 'heading1' ||
           (text.length <= 105 && (isLarger || blk.bold || blk.centered || blk.allCaps)) ||
@@ -1936,7 +2375,7 @@
             !DOCX_SECTION_LABEL_RE.test(text) &&
             blk.styleKind === 'normal' &&
             text.length <= 105 &&
-            (blk.centered || blk.italic || text.length <= 72)))
+            (blk.centered || blk.italic || (!wasAfterGap && text.length <= 72))))
       ) {
         tokens.push({ kind: 'subtitle', text, raw: blk });
         continue;
@@ -1948,10 +2387,12 @@
       // Explicit Title / Heading styles
       if (blk.styleKind === 'title' || blk.styleKind === 'heading1') {
         tokens.push({ kind: 'heading', level: 1, text, raw: blk });
+        insideNumberedMain = true;
         continue;
       }
       if (blk.styleKind === 'heading2' || blk.styleKind === 'heading3') {
         tokens.push({ kind: 'heading', level: blk.styleKind === 'heading2' ? 2 : 3, text, raw: blk });
+        insideNumberedMain = true;
         continue;
       }
 
@@ -1965,6 +2406,7 @@
           text = formatAutoNumPrefix(blk.listFmt, nextN) + text;
         }
         tokens.push({ kind: 'heading', level: 2, text, raw: blk });
+        insideNumberedMain = true;
         continue;
       }
 
@@ -1977,7 +2419,7 @@
       // Visual or structural Main Point Heading detection
       const endsLikeLongSentence = /[.?!]$/.test(text) && text.length > 88;
       if (
-        (MAIN_PREFIX_RE.test(text) && text.length <= 140) ||
+        (MAIN_PREFIX_RE.test(text) && text.length <= 145) ||
         (DOCX_SECTION_LABEL_RE.test(text) && text.length <= 95) ||
         (isMuchLarger && text.length <= 130) ||
         (isLarger && blk.bold && text.length <= 130) ||
@@ -1985,7 +2427,29 @@
         (blk.allCaps && text.length >= 4 && text.length <= 95)
       ) {
         tokens.push({ kind: 'heading', level: isMuchLarger ? 1 : 2, text, raw: blk });
+        insideNumberedMain = MAIN_PREFIX_RE.test(text);
         continue;
+      }
+
+      // ULTRA-SMART PLAIN-TEXT HEURISTIC (Zero bold, zero italic, zero labels!):
+      // If a short title-like line appears after a blank line gap and is immediately followed
+      // by a longer explanation/body paragraph or bullet, promote it to a Main Point heading!
+      if (wasAfterGap && text.length >= 4 && text.length <= 72 && !/[.,;]$/.test(text)) {
+        const nextBlk = peekNextLineInSameChunk(bi);
+        if (nextBlk) {
+          const nextClean = cleanLine(nextBlk.text);
+          const nextIsSubLike =
+            BULLET_STRIP_RE.test(nextClean) ||
+            SUB_LABEL_WITH_BODY_RE.test(nextClean) ||
+            SUB_DECIMAL_RE.test(nextClean) ||
+            SUB_ALPHA_RE.test(nextClean) ||
+            nextClean.length >= Math.max(52, Math.round(text.length * 1.35));
+          if (nextIsSubLike && !MAIN_PREFIX_RE.test(nextClean) && !isLikelyBibleRef(nextClean)) {
+            tokens.push({ kind: 'heading', level: 2, text, raw: blk });
+            insideNumberedMain = false;
+            continue;
+          }
+        }
       }
 
       // Paragraph with a strong inline bold lead-in phrase (e.g. "**Walk by faith.** Trust God even when...")
@@ -2159,7 +2623,7 @@
         }
       }
       pushSlide('cover', coverKicker, coverItems);
-    } else if (cursor < paired.length && paired[cursor].kind !== 'scripture') {
+    } else if (!skipAutoCover && cursor < paired.length && paired[cursor].kind !== 'scripture' && paired[cursor].kind !== 'heading') {
       // Document didn't have an explicit cover title — create a clean Camp Cover Slide from filename
       pushSlide('cover', coverKicker || 'YOUTH IGNITE 2026', [{ role: 'main', text: cleanDocTitle || 'CAMP MESSAGE' }]);
     }
